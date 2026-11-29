@@ -37,6 +37,31 @@ function call_fortune($p, $parts, $opts = []) {
     return $p->GetFortunePillars($parts[0], $parts[1], $parts[2], $parts[3], $parts[4], $parts[5], $opts['longitude'] ?? null, $opts['latitude'] ?? null);
 }
 
+// Machine-readable side of check_fortune_js.js. Compute the natal chart from
+// the birth time, never from the fixture's expected pillar strings.
+if (($argv[1] ?? '') === '--vectors-json') {
+    $suite = json_decode(file_get_contents(__DIR__ . '/fortune_test_vectors.json'), true);
+    if (empty($suite['vectors'])) {
+        fwrite(STDERR, "Missing or invalid fortune vectors\n");
+        exit(1);
+    }
+    $rows = [];
+    foreach ($suite['vectors'] as $v) {
+        $chart = $suite['natal_charts'][$v['natal']];
+        $p->zwz = $v['zwz'] ?? true;
+        $opts = $v['location'] ?? [];
+        $opts['gender'] = $chart['gender'];
+        $birth = array_map('intval', preg_split('/[-T:]/', $chart['birth']));
+        $target = array_map('intval', preg_split('/[-T:]/', $v['target']));
+        $fm = $p->fatemaps($chart['gender'], ...array_merge($birth, [$opts['longitude'] ?? null, $opts['latitude'] ?? null]));
+        $row = $p->AnalyzeFortuneAt($fm['tg'], $fm['dz'], ...array_merge($target, [$opts]));
+        unset($row['natal_shensha']);
+        $rows[$v['name']] = $row;
+    }
+    echo json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    exit;
+}
+
 // 1) 流年立春边界前后（使用实际计算出的立春时刻 ±1s）
 $seed = call_fortune($p, [2027, 2, 4, 12, 0, 0]);
 $lichunStart = $seed['year_panel']['boundary']['start']['datetime'];
@@ -107,7 +132,7 @@ foreach ($covered as $stem => $res) {
 $fm = $p->fatemaps(0, 2027, 1, 7, 10, 0, 0);
 $natalTg = $fm['tg'];
 $natalDz = $fm['dz'];
-$found = ['year_panel' => false, 'month_panel' => false, 'day_panel' => false];
+$found = ['year_panel' => false, 'month_panel' => false, 'day_panel' => false, 'hour_panel' => false];
 for ($m = 1; $m <= 12; $m++) {
     for ($d = 1; $d <= 28; $d++) {
         $a = $p->AnalyzeFortuneAt($natalTg, $natalDz, 2027, $m, $d, 12, 0, 0);
@@ -118,7 +143,7 @@ for ($m = 1; $m <= 12; $m++) {
                 $found[$key] = isset($first['natal_pillars']) && count($first['natal_pillars']) > 0 && isset($first['target_pillar']);
             }
         }
-        if ($found['year_panel'] && $found['month_panel'] && $found['day_panel']) {
+        if (!in_array(false, $found, true)) {
             break 2;
         }
     }
@@ -129,7 +154,7 @@ foreach ($found as $key => $ok) {
 
 // 6) transit 神煞边界：本次不启用跨组触发
 $a = $p->AnalyzeFortuneAt($natalTg, $natalDz, 2027, 3, 1, 12, 0, 0);
-foreach (['year_panel', 'month_panel', 'day_panel'] as $k) {
+foreach (array_keys($found) as $k) {
     report_case(isset($a[$k]['shensha']['supported']) && $a[$k]['shensha']['supported'] === false, $k . ' transit 神煞未启用');
 }
 
@@ -138,16 +163,13 @@ report_case(isset($a['year_panel']['pillar']) && isset($a['year_panel']['boundar
 report_case(isset($a['month_panel']['pillar']) && isset($a['month_panel']['boundary']), 'AnalyzeFortuneAt 返回流月 panel 结构完整');
 report_case(isset($a['day_panel']['pillar']) && isset($a['day_panel']['boundary']), 'AnalyzeFortuneAt 返回流日 panel 结构完整');
 
-// 8) 共享测试向量（用于后续 PHP/JS 一致性扩展）
-$vectors = json_decode(file_get_contents(__DIR__ . '/fortune_test_vectors.json'), true);
-$vectorOk = is_array($vectors) && count($vectors) > 0;
-report_case($vectorOk, '共享 fortune_test_vectors.json 可读取');
-if ($vectorOk) {
-    foreach ($vectors as $vector) {
-        $t = $vector['target'];
-        $res = $p->AnalyzeFortuneAt($vector['natal']['tg'], $vector['natal']['dz'], $t['year'], $t['month'], $t['day'], $t['hour'], $t['minute'], $t['second'], $vector['options'] ?? []);
-        report_case(isset($res['year_panel']) && isset($res['month_panel']) && isset($res['day_panel']), '向量 ' . $vector['name'] . ' 计算成功');
-    }
+// 8) 对两个生产实现分别验证固定四柱，再直接比对跨引擎输出。
+passthru('node ' . escapeshellarg(__DIR__ . '/check_fortune_js.js') . ' ' . escapeshellarg(PHP_BINARY), $status);
+report_case($status === 0, '共享固定四柱与 PHP/JS 运势结果一致', "Node runner exited with status {$status}");
+// check_dayun.js runs check_dayun.php and compares each PHP row to a browser snapshot.
+foreach (['check_dayun.js', 'check_fortune_input_js.js'] as $runner) {
+    passthru('node ' . escapeshellarg(__DIR__ . '/' . $runner), $status);
+    report_case($status === 0, $runner, "Node runner exited with status {$status}");
 }
 
 if ($failed > 0) {

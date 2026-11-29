@@ -29,8 +29,8 @@
     return value < 10 ? '0' + value : '' + value;
   }
 
-  function toLocalInputValue(date) {
-    return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate()) + 'T' + pad2(date.getHours()) + ':' + pad2(date.getMinutes());
+  function toChinaStandardInputValue(date) {
+    return new Date(date.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 19);
   }
 
   function normalizeInputDateTime(value) {
@@ -39,9 +39,12 @@
   }
 
   function parseInputDateTime(value) {
-    var normalized = normalizeInputDateTime(value);
-    var date = new Date(normalized);
-    return isNaN(date.getTime()) ? null : date;
+    var match = typeof value === 'string' && /^(-?\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value);
+    if (!match) return null;
+    var parts = partsFromArray([match[1], match[2], match[3], match[4], match[5], match[6] || '00']);
+    if (parts.year < -1000 || parts.year > 3000 || !p.ValidDate(parts.year, parts.month, parts.day)
+        || parts.hour > 23 || parts.minute > 59 || parts.second > 59) return null;
+    return parts;
   }
 
   function escapeHtml(value) {
@@ -52,17 +55,6 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
-  }
-
-  function dateToParts(date) {
-    return {
-      year: date.getFullYear(),
-      month: date.getMonth() + 1,
-      day: date.getDate(),
-      hour: date.getHours(),
-      minute: date.getMinutes(),
-      second: date.getSeconds()
-    };
   }
 
   function partsToText(parts) {
@@ -96,7 +88,8 @@
     try {
       if (typeof inf === 'undefined' || typeof JW === 'undefined' || !inf || !inf.get) return null;
       var id = inf.get();
-      if (!JW[id]) return null;
+      if (!JW[id] || !Number.isFinite(JW[id][2]) || Math.abs(JW[id][2]) > 180
+          || !Number.isFinite(JW[id][3]) || Math.abs(JW[id][3]) > 90) return null;
       return {
         longitude: JW[id][2],
         latitude: JW[id][3]
@@ -149,7 +142,7 @@
     return posMod(start + monthIndex, 10);
   }
 
-  function resolveEffectiveDateTime(parts, profile) {
+  function resolveEffectiveDateTime(parts, coord) {
     var baseJd = p.Jdays(parts.year, parts.month, parts.day, parts.hour, parts.minute, parts.second);
     if (baseJd === false) return null;
 
@@ -157,33 +150,31 @@
       input_datetime: parts,
       time_basis: 'standard',
       effective_jd: baseJd,
-      standard_datetime: partsFromArray(p.Jtime(baseJd)),
-      effective_datetime: partsFromArray(p.Jtime(baseJd)),
+      standard_datetime: parts,
+      effective_datetime: parts,
       longitude: null,
       latitude: null,
       pty: null,
       zty: null
     };
 
-    if (profile.time_basis === 'true_solar') {
-      var coord = getCityCoordinate();
-      if (coord) {
-        var ptyJd = baseJd - (p.J - parseFloat(coord.longitude)) * 4 / 60 / 24;
-        var ztyJd = p.zty(baseJd, coord.longitude, coord.latitude);
-        rt.time_basis = 'true_solar';
-        rt.longitude = coord.longitude;
-        rt.latitude = coord.latitude;
-        rt.pty = partsFromArray(p.Jtime(ptyJd));
-        rt.zty = partsFromArray(p.Jtime(ztyJd));
-        rt.effective_jd = ztyJd;
-        rt.effective_datetime = rt.zty;
-      }
+    if (coord) {
+      var ptyJd = baseJd - (p.J - coord.longitude) * 4 / 60 / 24;
+      var ztyJd = p.zty(baseJd, coord.longitude, coord.latitude);
+      if (!Number.isFinite(ztyJd)) throw new Error('真太阳时计算失败');
+      rt.time_basis = 'true_solar';
+      rt.longitude = coord.longitude;
+      rt.latitude = coord.latitude;
+      rt.pty = partsFromArray(p.Jtime(ptyJd));
+      rt.zty = partsFromArray(p.Jtime(ztyJd));
+      rt.effective_jd = ztyJd;
+      rt.effective_datetime = rt.zty;
     }
     return rt;
   }
 
-  function getFortunePillars(parts, profile) {
-    var time = resolveEffectiveDateTime(parts, profile);
+  function getFortunePillars(parts, coord) {
+    var time = resolveEffectiveDateTime(parts, coord);
     if (!time) return null;
     var ed = time.effective_datetime;
     var gz = p.GetGZ(ed.year, ed.month, ed.day, ed.hour, ed.minute, ed.second);
@@ -217,7 +208,7 @@
       profile: {
         year_boundary: 'lichun',
         month_boundary: 'jieqi',
-        day_boundary: p.zwz ? 'existing_zwz_setting' : 'zi_00'
+        day_boundary: p.zwz ? 'existing_zwz_setting' : 'zi_23'
       },
       target: {
         tg: tg,
@@ -263,10 +254,20 @@
         boundary: {
           type: 'existing_zwz_setting',
           zwz: !!p.zwz,
-          description: p.zwz ? '区分早晚子时(23:00-23:59按上一日柱)' : '不区分早晚子时(00:00换日)'
+          description: p.zwz ? '区分早晚子时(23:00-23:59按上一日柱)' : '不区分早晚子时(23:00换日)'
         },
         evidences: [
           { id: 'day.pillar', layer: 'day', rule_id: 'calendar.getgz.day_pillar', title: '流日复用 GetGZ 日柱', detail: '日柱按现有 GetGZ 与 zwz 开关计算', polarity: 'neutral', participants: [{ scope: 'transit', layer: 'day', pillar: 'day' }] }
+        ]
+      },
+      hour_panel: {
+        pillar: buildPillar(tg[3], dz[3]),
+        boundary: {
+          type: 'shichen',
+          label: p.cdz[dz[3]] + '时（' + pad2((2 * dz[3] + 23) % 24) + ':00 至 ' + pad2((2 * dz[3] + 1) % 24) + ':00）'
+        },
+        evidences: [
+          { id: 'hour.pillar', layer: 'hour', rule_id: 'calendar.getgz.hour_pillar', title: '流时复用 GetGZ 时柱', detail: '取实际计算时间的 GetGZ 时柱', polarity: 'neutral', participants: [{ scope: 'transit', layer: 'hour', pillar: 'hour' }] }
         ]
       }
     };
@@ -299,7 +300,7 @@
   function appendRelationEvidences(panel, panelKey) {
     var rels = panel.relations || [];
     for (var i = 0; i < rels.length; i++) {
-      panel.evidences.push({
+      var evidence = {
         id: panelKey + '.relation.' + i,
         layer: panelKey.replace('_panel', ''),
         rule_id: rels[i].rule_id,
@@ -311,11 +312,43 @@
             return { scope: 'natal', layer: 'natal', pillar: pos };
           })
         )
-      });
+      };
+      if (rels[i].component === 'dz' && rels[i].natal_pillars.length === 1 && rels[i].natal_pillars[0] === 2) {
+        evidence.topic = '伴侣关系';
+        evidence.detail = '流转地支与本命日支：' + rels[i].title;
+      }
+      panel.evidences.push(evidence);
     }
   }
 
-  function extractNatal(profile) {
+  // Match the natal 年表, not the civil year or an inferred 交运 instant.
+  function lookupDayun(dy, year) {
+    var panel = { basis: 'fatemaps.dy.ly.year', precision: 'year_table', status: 'unknown', effective_year: year, decade: null, yearly: null };
+    if (!Array.isArray(dy) || !Number.isInteger(year)) return panel;
+    var first = Infinity, last = -Infinity;
+    for (var k = 0; k < dy.length; k++) {
+      var d = dy[k];
+      if (!d || !Array.isArray(d.ly)) continue;
+      for (var i = 0; i < d.ly.length; i++) {
+        var row = d.ly[i];
+        if (!row || !Number.isInteger(row.year)) continue;
+        first = Math.min(first, row.year);
+        last = Math.max(last, row.year);
+        if (row.year !== year) continue;
+        panel.status = 'active';
+        panel.decade = { index: k, text: d.zfma + d.zfmb, start_age: d.zqage, end_age: d.zboz };
+        panel.yearly = { year: row.year, text: row.lye, age: row.age };
+        return panel;
+      }
+    }
+    if (first <= last) {
+      if (year < first) panel.status = 'before';
+      if (year > last) panel.status = 'after';
+    }
+    return panel;
+  }
+
+  function extractNatal(coord) {
     var xb = parseInt($('input[name="xb"]:checked').val() || '0', 10);
     var yy = parseInt($('#yy').val(), 10);
     var mm = parseInt($('#mm').val(), 10);
@@ -325,15 +358,16 @@
     var ss = parseInt($('#ss').val(), 10);
     if (!p.ValidDate(yy, mm, dd)) return null;
 
-    var coord = getCityCoordinate();
     var fm;
-    if (profile.time_basis === 'true_solar' && coord) {
+    if (coord) {
       fm = p.fatemaps(xb, yy, mm, dd, hh, mt, ss, coord.longitude, coord.latitude);
     } else {
       fm = p.fatemaps(xb, yy, mm, dd, hh, mt, ss);
     }
-    if (!fm || !fm.tg || !fm.dz) return null;
+    return fm && fm.tg && fm.dz ? fm : null;
+  }
 
+  function describeNatal(fm) {
     return {
       tg: fm.tg,
       dz: fm.dz,
@@ -348,19 +382,26 @@
 
   function analyzeFortune(payload) {
     var profile = getSelectedProfile(payload.profile_id || profiles[0].id);
-    var date = parseInputDateTime(payload.datetime);
-    if (!date) throw new Error('datetime 格式无效');
+    var parts = parseInputDateTime(payload.datetime);
+    if (!parts) throw new Error('datetime 格式无效');
 
-    var natal = extractNatal(profile);
-    if (!natal) throw new Error('当前本命输入无效，请先设置本命时间');
+    var coord = null;
+    if (profile.time_basis === 'true_solar') {
+      coord = getCityCoordinate();
+      if (!coord) throw new Error('真太阳时需要有效经纬度，请选择城市');
+    }
+    var fm = extractNatal(coord);
+    if (!fm) throw new Error('当前本命输入无效，请先设置本命时间');
+    var natal = describeNatal(fm);
 
-    var fortune = getFortunePillars(dateToParts(date), profile);
+    var fortune = getFortunePillars(parts, coord);
     if (!fortune) throw new Error('目标时刻计算失败');
 
     var panelDefs = [
       { key: 'year_panel', tg: fortune.year_panel.pillar.tg, dz: fortune.year_panel.pillar.dz, targetIndex: 4 },
       { key: 'month_panel', tg: fortune.month_panel.pillar.tg, dz: fortune.month_panel.pillar.dz, targetIndex: 4 },
-      { key: 'day_panel', tg: fortune.day_panel.pillar.tg, dz: fortune.day_panel.pillar.dz, targetIndex: 4 }
+      { key: 'day_panel', tg: fortune.day_panel.pillar.tg, dz: fortune.day_panel.pillar.dz, targetIndex: 4 },
+      { key: 'hour_panel', tg: fortune.hour_panel.pillar.tg, dz: fortune.hour_panel.pillar.dz, targetIndex: 4 }
     ];
 
     for (var i = 0; i < panelDefs.length; i++) {
@@ -379,11 +420,22 @@
         layer: def.key.replace('_panel', ''),
         rule_id: 'shensha.transit.unsupported',
         title: '流转神煞检查未启用',
-        detail: '仅输出本命神煞，流年/流月/流日目标检查暂未启用',
+        detail: '仅输出本命神煞，流转目标检查暂未启用',
         polarity: 'neutral',
         participants: [{ scope: 'natal', layer: 'natal' }, { scope: 'transit', layer: def.key.replace('_panel', '') }]
       });
       appendRelationEvidences(panel, def.key);
+      var layer = def.key.replace('_panel', '');
+      var dayStem = natal.tg[2];
+      var god = p.dgs[def.tg][dayStem];
+      panel.evidences.push({
+        id: layer + '.event.ten_god', layer: layer, rule_id: 'event.transit_stem.ten_god',
+        topic: ['学业进修', '同辈合作', '创作表达', '财务收支', '事业任职'][Math.floor(god / 2)],
+        ten_god: p.ssq[god], title: '流转天干相对本命日干的十神',
+        detail: '本命日干' + p.ctg[dayStem] + '，流转天干' + p.ctg[def.tg] + '：' + p.ssq[god],
+        polarity: 'neutral',
+        participants: [{ scope: 'natal', layer: 'natal', pillar: 2 }, { scope: 'transit', layer: layer, pillar: layer }]
+      });
     }
 
     return {
@@ -394,9 +446,11 @@
       profile: fortune.profile,
       natal: natal,
       natal_shensha: natal.shensha,
+      dayun_panel: lookupDayun(fm.dy, fortune.year_panel.boundary.effective_year),
       year_panel: fortune.year_panel,
       month_panel: fortune.month_panel,
       day_panel: fortune.day_panel,
+      hour_panel: fortune.hour_panel,
       summary: {
         score: null,
         level: '未启用',
@@ -409,7 +463,7 @@
         profile_id: profile.id,
         score_enabled: false,
         is_mock: false,
-        algorithm_version: 'fortune_panels_v1'
+        algorithm_version: 'fortune_panels_v2'
       }
     };
   }
@@ -495,6 +549,8 @@
       boundaryHtml = '立春边界：' + partsToText(panel.boundary.start.datetime) + ' ～ ' + partsToText(panel.boundary.next.datetime);
     } else if (panel.boundary && panel.boundary.type === 'jieqi') {
       boundaryHtml = '当前节：' + escapeHtml(panel.boundary.current_jie) + '（' + partsToText(panel.boundary.start.datetime) + '）→ 下节：' + escapeHtml(panel.boundary.next_jie) + '（' + partsToText(panel.boundary.next.datetime) + '）';
+    } else if (panel.boundary && panel.boundary.type === 'shichen') {
+      boundaryHtml = '时辰边界：' + escapeHtml(panel.boundary.label);
     } else if (panel.boundary) {
       boundaryHtml = '日界设置：' + escapeHtml(panel.boundary.description || '-');
     }
@@ -540,6 +596,33 @@
       '</div>';
   }
 
+  function renderEventTopics(snapshot) {
+    var labels = { year: '流年', month: '流月', day: '流日', hour: '流时' };
+    var rows = [];
+    Object.keys(labels).forEach(function (layer) {
+      var panel = snapshot[layer + '_panel'];
+      (panel && panel.evidences || []).forEach(function (item) {
+        if (item.topic) rows.push('<li>' + labels[layer] + ' · ' + escapeHtml(item.topic) + '：' + escapeHtml(item.detail) + '</li>');
+      });
+    });
+    if (!rows.length) return '';
+    return '<div class="fortune-panel-block"><strong>人生事项参考</strong>' +
+      '<div>按传统十神、日支关系归类，供与实际经历对照。主题不是事件预告，也没有吉凶分数。</div><ul>' +
+      rows.join('') + '</ul></div>';
+  }
+
+  function renderDayun(panel) {
+    if (!panel) return ''; // Older saved snapshots have no natal 年表 lookup.
+    var labels = { before: '早于年表范围', after: '晚于年表范围', unknown: '无对应年表条目' };
+    var detail = labels[panel.status] || labels.unknown;
+    if (panel.status === 'active' && panel.decade && panel.yearly) {
+      detail = panel.decade.text + '大运（虚岁' + panel.decade.start_age + '～' + panel.decade.end_age +
+        '），流年' + panel.yearly.text + '（虚岁' + panel.yearly.age + '）';
+    }
+    return '<div class="fortune-panel-block"><strong>大运年表</strong>（按节气年查表，非精确交运时刻）：' +
+      escapeHtml(panel.effective_year) + '年 · ' + escapeHtml(detail) + '</div>';
+  }
+
   function renderSnapshot(containerSelector, snapshot) {
     var meta = snapshot.meta || {};
     var summary = snapshot.summary || {};
@@ -552,9 +635,12 @@
       '<br />实际计算时间：' + escapeHtml(meta.effective_datetime || '-') +
       '<br />时制：' + escapeHtml(snapshot.time_basis || '-') + '</div>' +
       '<div class="fortune-meta">本命四柱：' + escapeHtml((snapshot.natal && snapshot.natal.pillar_text ? snapshot.natal.pillar_text.join(' / ') : '-')) + '</div>' +
+      renderEventTopics(snapshot) +
+      renderDayun(snapshot.dayun_panel) +
       renderPanel('流年盘', snapshot.year_panel) +
       renderPanel('流月盘', snapshot.month_panel) +
-      renderPanel('流日盘', snapshot.day_panel);
+      renderPanel('流日盘', snapshot.day_panel) +
+      renderPanel('流时盘', snapshot.hour_panel);
 
     $(containerSelector).html(html);
   }
@@ -609,7 +695,7 @@
     if (!$('#fortune-panel').length) return;
 
     var now = new Date();
-    var nowInput = toLocalInputValue(now);
+    var nowInput = toChinaStandardInputValue(now);
     $('#fortune-custom-datetime').val(nowInput);
     $('#fortune-review-time').val(nowInput);
 

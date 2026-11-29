@@ -2373,10 +2373,6 @@ function paipan() {
         var mt = (mt === undefined) ? 0 : this.floatval(mt);
         var ss = (ss === undefined) ? 0 : this.floatval(ss);
 
-        if (mt + ss == 0) { //避免整点模糊
-            ss = 10;
-        }
-
         if (this.ValidDate(yy, mm, dd) === false) {
             return false;
         }
@@ -2413,10 +2409,10 @@ function paipan() {
         tg[1] = mgz % 10; //月干
         dz[1] = mgz % 12; //月支
         //計算日柱之干支 
-        var jda = spcjd + 0.5; //加0.5是將起始點從正午改為從0點開始
-        var thes = ((jda - Math.floor(jda)) * 86400) + 3600; //將jd的小數部份化為秒,並加上起始點前移的一小時(3600秒),取其整數值
-        var dayjd = Math.floor(jda) + thes / 86400; //將秒數化為日數,加回到jd的整數部份
-        var dgz = (Math.floor(dayjd + 49) % 60 + 60) % 60;
+        // 从零时的整日序及钟表秒数划分子初，避免浮点误差，也不移动交节时刻。
+        var dayNumber = Math.floor(this.Jdays(yy, mm, dd, 0, 0, 0) + 0.5);
+        var secondsFromZi = (hh + 1) * 3600 + mt * 60 + ss;
+        var dgz = ((dayNumber + Math.floor(secondsFromZi / 86400) + 49) % 60 + 60) % 60;
         tg[2] = dgz % 10; //日干
         dz[2] = dgz % 12; //日支
         if (this.zwz && (hh >= 23)) { //区分早晚子时,日柱前移一柱
@@ -2424,8 +2420,7 @@ function paipan() {
             dz[2] = (dz[2] + 12 - 1) % 12;
         }
         //計算時柱之干支
-        var dh = dayjd * 12;
-        var hgz = (Math.floor(dh + 48) % 60 + 60) % 60;
+        var hgz = ((dayNumber * 12 + Math.floor(secondsFromZi / 7200) + 48) % 60 + 60) % 60;
         tg[3] = hgz % 10; //時干
         dz[3] = hgz % 12; //時支
 		

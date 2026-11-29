@@ -1,20 +1,38 @@
-[
-  {
-    "name": "basic_standard",
-    "natal": {"tg": [2, 7, 2, 9], "dz": [6, 1, 10, 5]},
-    "target": {"year": 2027, "month": 2, "day": 4, "hour": 0, "minute": 0, "second": 1},
-    "options": {}
+{
+  "reference": [
+    "Civil input is Beijing standard time (UTC+8), not UTC. Pillars are in year/month/day/hour order; 甲子 is index 0.",
+    "Historical charts and 2024 seasonal cutovers independently checked with SXWNL obb.mingLiBaZi (sxwnl/source/lunar.js); the fixed fixtures do not call it at test time. 2024 立春 is about 16:27 on Feb 4; 惊蛰 is about 10:22 on Mar 5.",
+    "2000-01-07 is a 甲子 day (Gregorian noon JDN 2451551; day index = (JDN+49) mod 60). 2024-02-29 is 癸亥, followed by 甲子. At 23:00 the hour starts the next day's 子 sequence in BOTH modes; only the day pillar differs.",
+    "At 116.4°E, 2024-03-01 01:10 standard is about 00:43 apparent solar time, so the hour changes from 乙丑 to 甲子.",
+    "The 1996 小暑 pair is an internal model regression, not an external astronomical claim to the second: a whole-hour +10s adjustment must not shift 04:00:00 across the model's 节 boundary."
+  ],
+  "natal_charts": {
+    "founding_day": {"birth": "1949-10-01T15:15:00", "gender": 0, "pillars": ["己丑", "癸酉", "甲子", "壬申"]},
+    "jiazi_day": {"birth": "2000-01-07T12:30:00", "gender": 1, "pillars": ["己卯", "丁丑", "甲子", "庚午"]},
+    "before_1984_lichun": {"birth": "1984-02-02T08:15:00", "gender": 0, "pillars": ["癸亥", "乙丑", "丙寅", "壬辰"]},
+    "bing_xu_day": {"birth": "2027-01-07T10:00:00", "gender": 1, "pillars": ["丙午", "辛丑", "丙戌", "癸巳"]}
   },
-  {
-    "name": "lichun_boundary",
-    "natal": {"tg": [0, 2, 4, 6], "dz": [0, 2, 4, 6]},
-    "target": {"year": 2027, "month": 2, "day": 3, "hour": 23, "minute": 59, "second": 59},
-    "options": {}
-  },
-  {
-    "name": "true_solar_with_location",
-    "natal": {"tg": [2, 7, 2, 9], "dz": [6, 1, 10, 5]},
-    "target": {"year": 2027, "month": 7, "day": 15, "hour": 10, "minute": 30, "second": 0},
-    "options": {"longitude": 116.4, "latitude": 39.9}
-  }
-]
+  "vectors": [
+    {"name": "historical_1949", "natal": "jiazi_day", "target": "1949-10-01T15:15:00", "pillars": ["己丑", "癸酉", "甲子", "壬申"]},
+    {"name": "internal_xiaoshu_at_whole_hour", "natal": "jiazi_day", "target": "1996-07-07T04:00:00", "pillars": ["丙子", "甲午", "乙巳", "戊寅"]},
+    {"name": "internal_xiaoshu_after_cutover", "natal": "jiazi_day", "target": "1996-07-07T04:00:07", "pillars": ["丙子", "乙未", "乙巳", "戊寅"]},
+    {"name": "historical_2000", "natal": "founding_day", "target": "2000-01-07T12:30:00", "pillars": ["己卯", "丁丑", "甲子", "庚午"]},
+    {"name": "before_lichun", "natal": "jiazi_day", "target": "2024-02-04T16:26:00", "pillars": ["癸卯", "乙丑", "戊戌", "庚申"]},
+    {"name": "after_lichun", "natal": "jiazi_day", "target": "2024-02-04T16:28:00", "pillars": ["甲辰", "丙寅", "戊戌", "庚申"]},
+    {"name": "before_jingzhe", "natal": "founding_day", "target": "2024-03-05T10:20:00", "pillars": ["甲辰", "丙寅", "戊辰", "丁巳"]},
+    {"name": "after_jingzhe", "natal": "founding_day", "target": "2024-03-05T10:24:00", "pillars": ["甲辰", "丁卯", "戊辰", "丁巳"]},
+    {"name": "leap_day_before_zi", "natal": "before_1984_lichun", "target": "2024-02-29T22:59:59", "pillars": ["甲辰", "丙寅", "癸亥", "癸亥"]},
+    {"name": "late_zi_split", "natal": "before_1984_lichun", "target": "2024-02-29T23:00:00", "zwz": true, "pillars": ["甲辰", "丙寅", "癸亥", "甲子"]},
+    {"name": "late_zi_unsplit", "natal": "before_1984_lichun", "target": "2024-02-29T23:00:00", "zwz": false, "pillars": ["甲辰", "丙寅", "甲子", "甲子"]},
+    {"name": "after_midnight", "natal": "before_1984_lichun", "target": "2024-03-01T00:00:00", "pillars": ["甲辰", "丙寅", "甲子", "甲子"]},
+    {"name": "before_chou_hour", "natal": "jiazi_day", "target": "2024-03-01T00:59:59", "pillars": ["甲辰", "丙寅", "甲子", "甲子"]},
+    {"name": "start_chou_hour", "natal": "jiazi_day", "target": "2024-03-01T01:00:00", "pillars": ["甲辰", "丙寅", "甲子", "乙丑"]},
+    {"name": "standard_hour", "natal": "jiazi_day", "target": "2024-03-01T01:10:00", "pillars": ["甲辰", "丙寅", "甲子", "乙丑"]},
+    {"name": "solar_hour", "natal": "jiazi_day", "target": "2024-03-01T01:10:00", "location": {"longitude": 116.4, "latitude": 39.9}, "pillars": ["甲辰", "丙寅", "甲子", "甲子"]},
+    {"name": "basic_standard", "natal": "before_1984_lichun", "target": "2027-02-04T00:00:01", "pillars": ["丙午", "辛丑", "甲寅", "甲子"]},
+    {"name": "late_zi_before_2027_lichun", "natal": "before_1984_lichun", "target": "2027-02-03T23:59:59", "pillars": ["丙午", "辛丑", "癸丑", "甲子"]},
+    {"name": "true_solar_with_location", "natal": "before_1984_lichun", "target": "2027-07-15T10:30:00", "location": {"longitude": 116.4, "latitude": 39.9}, "pillars": ["丁未", "丁未", "乙未", "辛巳"]},
+    {"name": "bing_day_event_evidence", "natal": "before_1984_lichun", "target": "2027-01-07T10:00:00", "pillars": ["丙午", "辛丑", "丙戌", "癸巳"], "ten_gods": ["比肩", "正財", "比肩", "正官"], "topics": ["同辈合作", "财务收支", "同辈合作", "事业任职"]},
+    {"name": "partner_direct_day_clash", "natal": "bing_xu_day", "target": "2027-01-13T10:00:00", "pillars": ["丙午", "辛丑", "壬辰", "乙巳"], "partner_cues": {"day": ["辰戌冲"]}}
+  ]
+}
