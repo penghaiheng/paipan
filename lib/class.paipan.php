@@ -1456,7 +1456,7 @@ class paipan{
 	private function zty($jd, $J, $W=null) {
 		$jd = floatval($jd);
 		$J = (is_null($J) === true) ? $this->J : floatval($J);
-		$W = (is_null($J) === true) ? $this->W : floatval($W);
+		$W = is_null($W) ? $this->W : floatval($W);
 		
 		[$utrise, $utset, $dt, $trise, $tset] = $this->risenset($jd, $J, $W, 2);
 		
@@ -1769,7 +1769,7 @@ class paipan{
             }
             $this->JQ[$yy][0] = $jdjq;
         }
-        if(is_array($this->JQ[$yy][$calendar])){ //如果是0此处必返回
+        if(isset($this->JQ[$yy][$calendar])){ //如果是0此处必返回
             return $this->JQ[$yy][$calendar];
         }
         
@@ -1802,7 +1802,7 @@ class paipan{
                     }
                 }
             }
-            if(is_array($this->jqXFu[$yy])){
+            if(isset($this->jqXFu[$yy])){
                 foreach($this->jqXFu[$yy] as $i => $xf){ //时宪历修正表,上面平气跑出来的不会来这里
                     $refer = false; //标志不能进行引用
                     $jdjq[$i] += $xf;
@@ -1934,11 +1934,11 @@ class paipan{
         $jdt = $jdt - $this->DeltaT($yy, $mm) / 1440; //修正dynamical time to Universal time
         $jdt = $jdt + 8 / 24; //因中國比格林威治先行8小時,加1/3天
         
-        if($calendar && is_array($this->smXFu[$yy])){ //下面进行查表修正
+        if($calendar && isset($this->smXFu[$yy])){ //下面进行查表修正
             $jd = $this->Jdays($yy, 1, 1, 0, 0, 0); //算<=当年的那个朔望日
             $k2 = $this->MeanNewMoon($jd, true);
             $n = $k - $k2; //当年第几个朔望日,用作校准的下标
-            if($this->smXFu[$yy][$n]){
+            if(!empty($this->smXFu[$yy][$n])){
                 $jdt += $this->smXFu[$yy][$n];
                 $jdt = floor($jdt + 0.5); //修正后精度为日
             }
@@ -1954,7 +1954,7 @@ class paipan{
     private function GetZQandSMandLunarMonthCode($yy) {
         $yy = intval($yy);
         
-        if(is_array($this->MC[$yy]) && is_array($this->SM[$yy])){
+        if(isset($this->MC[$yy], $this->SM[$yy])){
             return [$this->MC[$yy], $this->SM[$yy]];
         }
         
@@ -2385,9 +2385,10 @@ class paipan{
      * @param int $hh (0-23)
      * @param int $mt (0-59),分钟,在跨节的时辰上会需要,有的排盘忽略跨节
      * @param int $ss (0-59),秒数
+     * @param float|null $standardJd 同一瞬间的北京时间儒略日，仅用于交节；省略时使用传入的钟表时间
      * @return false/array(天干, 地支, 附加资料)
      */
-    public function GetGZ($yy, $mm, $dd, $hh, $mt = 0, $ss = 0) {
+    public function GetGZ($yy, $mm, $dd, $hh, $mt = 0, $ss = 0, $standardJd = null) {
         $yy = floatval($yy);
         $mm = floatval($mm);
         $dd = floatval($dd);
@@ -2395,16 +2396,15 @@ class paipan{
         $mt = floatval($mt);
         $ss = floatval($ss);
         
-		if($mt + $ss == 0){ //避免整点模糊
-			$ss = 10;
-		}
-		
         if ($this->ValidDate($yy, $mm, $dd) === false) {
             return false;
         }
         
-        $spcjd = $this->Jdays($yy, $mm, $dd, $hh, $mt, $ss);
-        if ($spcjd === false) {
+        // 年月比较北京时间的交节瞬间；日时仍按传入的钟表读数。
+        $clockJd = $this->Jdays($yy, $mm, $dd, $hh, $mt, $ss);
+        $termJd = $standardJd ?? $clockJd;
+        if ($clockJd === false || !is_finite($clockJd) || !is_numeric($termJd) ||
+            !is_finite((float)$termJd) || abs($termJd - $clockJd) > 2) {
             return false;
         }
         
@@ -2412,7 +2412,7 @@ class paipan{
         for($ty = $yy; ; $ty--){ //公历年的立春在前一年春分开始的数组中
             $dj = $this->GetAdjustedJQ($ty, false);
             $jr = array_merge($dj, $jr); //往前插入
-            if($spcjd >= $dj[21]){ //dj[21]為立春,約在2月5日前後,若小於dj[21],則屬於前一個節氣年
+            if($termJd >= $dj[21]){ //dj[21]為立春,約在2月5日前後,若小於dj[21],則屬於前一個節氣年
                 $ty++;
                 break;
             }
@@ -2424,7 +2424,7 @@ class paipan{
         $tg[0] = $ygz % 10; //年干
         $dz[0] = $ygz % 12; //年支
         for ($j = 0; ; $j++) {
-            if ($spcjd < $jr[21 + 2*$j]) {
+            if ($termJd < $jr[21 + 2*$j]) {
                 $tm = $j - 1;
                 break;
             } //已超過指定時刻,故應取前一個節氣
@@ -2435,10 +2435,10 @@ class paipan{
         $tg[1] = $mgz % 10; //月干
         $dz[1] = $mgz % 12; //月支
         //計算日柱之干支
-        $jda = $spcjd + 0.5; //加0.5是將起始點從正午改為從0點開始
-        $thes = (($jda - floor($jda)) * 86400) + 3600; //將jd的小數部份化為秒,並加上起始點前移的一小時(3600秒),取其整數值
-        $dayjd = floor($jda) + $thes / 86400; //將秒數化為日數,加回到jd的整數部份
-        $dgz = (floor($dayjd + 49) % 60 + 60) % 60;
+        // 从零时的整日序及钟表秒数划分子初，避免浮点误差，也不移动交节时刻。
+        $dayNumber = floor($this->Jdays($yy, $mm, $dd, 0, 0, 0) + 0.5);
+        $secondsFromZi = ($hh + 1) * 3600 + $mt * 60 + $ss;
+        $dgz = (($dayNumber + floor($secondsFromZi / 86400) + 49) % 60 + 60) % 60;
         $tg[2] = $dgz % 10; //日干
         $dz[2] = $dgz % 12; //日支
         if ($this->zwz && ($hh >= 23)) { //区分早晚子时,日柱前移一柱
@@ -2446,8 +2446,7 @@ class paipan{
             $dz[2] = ($dz[2] + 12 - 1) % 12;
         }
         //計算時柱之干支
-        $dh = $dayjd * 12;
-        $hgz = (floor($dh + 48) % 60 + 60) % 60;
+        $hgz = (($dayNumber * 12 + floor($secondsFromZi / 7200) + 48) % 60 + 60) % 60;
         $tg[3] = $hgz % 10; //時干
         $dz[3] = $hgz % 12; //時支
         
@@ -3255,22 +3254,23 @@ class paipan{
         }
         $rt = []; //要返回的数组 return
         
+        $effectiveJd = $spcjd; // spcjd 保持北京时间，用于交节和起运。
         if(is_null($J) === false){ //需要转地方真太阳时
             $rt['pty'] = $spcjd - ($this->J - floatval($J)) * 4 / 60 / 24;
             $rt['pty'] = $this->Jtime($rt['pty']); //地方平太阳时
             
-            $spcjd = $this->zty($spcjd, $J, $W); //采用真太阳时排盘,这里有点疑问: 对应的廿四节气的计算是否也要转为真太阳时呢?
-            $rt['zty'] = $this->Jtime($spcjd); //地方真太阳时
+            $effectiveJd = $this->zty($spcjd, $J, $W);
+            $rt['zty'] = $this->Jtime($effectiveJd); //地方真太阳时
         }
         
-        [$yy, $mm, $dd, $hh, $mt, $ss] = $this->Jtime($spcjd); //假设hh传了>24的数字,此处修正
+        [$yy, $mm, $dd, $hh, $mt, $ss] = $this->Jtime($effectiveJd); // 日时柱使用有效钟表读数
         
         $nwx = [0, 0, 0, 0, 0]; //五行数量 number of WuXing 这里不计算藏干里的
         $nyy = [0, 0]; //阴阳数量 number of YinYang 这里不计算藏干里的
         
         $szs = [1,6,10,9,10,9,7,0,4,3]; //日干對地支爲"子"者所對應的運程代碼
 
-        [$tg, $dz, $ob] = $this->GetGZ($yy, $mm, $dd, $hh, $mt, $ss);
+        [$tg, $dz, $ob] = $this->GetGZ($yy, $mm, $dd, $hh, $mt, $ss, $spcjd);
         
         //計算年月日時辰等四柱干支的陰陽屬性和個數及五行屬性和個數
         $yytg = []; //YinYang TianGan
@@ -3443,7 +3443,7 @@ class paipan{
             $rt['dy'][$k]['ly'][$i]['lye'] = $lye[$j] = $this->ctg[$lyean[$j]] . $this->cdz[$lyebn[$j]]; //取流年所對應的干支文字
         }
         
-        $xz = $this->GetXZ($yy, $mm, $dd, $hh, $mt, $ss);
+        $xz = $this->GetXZ(...$this->Jtime($spcjd)); // 中气边界同样按北京时间比较
         
         $rt['mz'] = $this->mz[$xb]; //命造乾坤
         $rt['xb'] = $this->xb[$xb]; //性别0男1女
@@ -3529,13 +3529,24 @@ class paipan{
      * @return false|array
      */
     private function resolveFortuneTargetTime($yy, $mm, $dd, $hh = 0, $mt = 0, $ss = 0, $J = null, $W = null){
+        foreach ([$yy, $mm, $dd, $hh, $mt, $ss] as $part) {
+            if (!is_numeric($part) || (float)$part != intval($part)) {
+                return false;
+            }
+        }
         $yy = intval($yy);
         $mm = intval($mm);
         $dd = intval($dd);
         $hh = intval($hh);
         $mt = intval($mt);
         $ss = intval($ss);
-        if($this->ValidDate($yy, $mm, $dd) === false){
+        if($yy < -1000 || $yy > 3000 || !$this->ValidDate($yy, $mm, $dd) ||
+            $hh < 0 || $hh > 23 || $mt < 0 || $mt > 59 || $ss < 0 || $ss > 59){
+            return false;
+        }
+        if(($J === null && $W !== null) ||
+            ($J !== null && (!is_numeric($J) || !is_finite((float)$J) || abs((float)$J) > 180)) ||
+            ($W !== null && (!is_numeric($W) || !is_finite((float)$W) || abs((float)$W) > 90))){
             return false;
         }
         $spcjd = $this->Jdays($yy, $mm, $dd, $hh, $mt, $ss);
@@ -3613,7 +3624,7 @@ class paipan{
         return $this->posMod($start + $monthIndex, 10);
     }
     /**
-     * 获取目标时刻流年/流月/流日确定性柱信息
+     * 获取目标时刻流年/流月/流日/流时确定性柱信息
      */
     public function GetFortunePillars($yy, $mm, $dd, $hh = 0, $mt = 0, $ss = 0, $J = null, $W = null){
         $time = $this->resolveFortuneTargetTime($yy, $mm, $dd, $hh, $mt, $ss, $J, $W);
@@ -3621,13 +3632,12 @@ class paipan{
             return false;
         }
         $ed = $time['effective_datetime'];
-        $gz = $this->GetGZ($ed['year'], $ed['month'], $ed['day'], $ed['hour'], $ed['minute'], $ed['second']);
+        $gz = $this->GetGZ($ed['year'], $ed['month'], $ed['day'], $ed['hour'], $ed['minute'], $ed['second'], $time['spcjd']);
         if($gz === false){
             return false;
         }
         [$tg, $dz, $ob] = $gz;
-        $spcjd = $this->Jdays($ed['year'], $ed['month'], $ed['day'], $ed['hour'], $ed['minute'], $ed['second']);
-        $jieMonth = $this->locateJieMonth($spcjd, $ob['jr']);
+        $jieMonth = $this->locateJieMonth($time['spcjd'], $ob['jr']);
         $monthTgByWuhu = $this->getWuhuMonthStem($tg[0], $jieMonth['month_index']);
         $monthDzByJie = $this->posMod(2 + $jieMonth['month_index'], 12);
         $yearStartJd = $this->GetAdjustedJQ($ob['ty'] - 1, false)[21];
@@ -3648,7 +3658,7 @@ class paipan{
             'profile' => [
                 'year_boundary' => 'lichun',
                 'month_boundary' => 'jieqi',
-                'day_boundary' => $this->zwz ? 'existing_zwz_setting' : 'zi_00',
+                'day_boundary' => $this->zwz ? 'existing_zwz_setting' : 'zi_23',
             ],
             'natal' => null,
             'target' => [
@@ -3700,13 +3710,64 @@ class paipan{
                 'boundary' => [
                     'type' => 'existing_zwz_setting',
                     'zwz' => $this->zwz ? true : false,
-                    'description' => $this->zwz ? '区分早晚子时(23:00-23:59按上一日柱)' : '不区分早晚子时(00:00换日)',
+                    'description' => $this->zwz ? '区分早晚子时(23:00-23:59按上一日柱)' : '不区分早晚子时(23:00换日)',
                 ],
                 'evidences' => [
                     ['id' => 'day.pillar', 'layer' => 'day', 'rule_id' => 'calendar.getgz.day_pillar', 'title' => '流日复用 GetGZ 日柱', 'detail' => '日柱按现有 GetGZ 与 zwz 开关计算', 'polarity' => 'neutral', 'participants' => [['scope' => 'transit', 'layer' => 'day', 'pillar' => 'day']]],
                 ],
             ],
+            'hour_panel' => [
+                'pillar' => $this->buildPillar($tg[3], $dz[3]),
+                'boundary' => [
+                    'type' => 'shichen',
+                    'label' => sprintf('%s时（%02d:00 至 %02d:00）', $this->cdz[$dz[3]], (2 * $dz[3] + 23) % 24, (2 * $dz[3] + 1) % 24),
+                ],
+                'evidences' => [
+                    ['id' => 'hour.pillar', 'layer' => 'hour', 'rule_id' => 'calendar.getgz.hour_pillar', 'title' => '流时复用 GetGZ 时柱', 'detail' => '取实际计算时间的 GetGZ 时柱', 'polarity' => 'neutral', 'participants' => [['scope' => 'transit', 'layer' => 'hour', 'pillar' => 'hour']]],
+                ],
+            ],
         ];
+    }
+    /**
+     * 用 GetFortunePillars 或 AnalyzeFortuneAt 结果中的节气年查本命 fatemaps 大运年表。
+     * 仅有本命四柱不足以确定顺逆和起运岁数。返回的虚岁、流年不是精确交运时刻。
+     */
+    public function GetFortuneDayun($fatemaps, $fortune){
+        $year = $fortune['year_panel']['boundary']['effective_year'] ?? null;
+        $panel = ['basis' => 'fatemaps.dy.ly.year', 'precision' => 'year_table', 'status' => 'unknown', 'effective_year' => $year,
+            'decade' => null, 'yearly' => null];
+        if (!is_int($year) || !is_array($fatemaps['dy'] ?? null)) return $panel;
+        // fatemaps may represent whole-number ages and years as floats.
+        $wholeNumber = static function ($value) {
+            return is_int($value) || (is_float($value) && is_finite($value) && floor($value) === $value);
+        };
+        $hasText = static function ($value) {
+            return is_string($value) && preg_match('/\S/u', $value) === 1;
+        };
+        $first = null;
+        $last = null;
+        foreach ($fatemaps['dy'] as $k => $d) {
+            if (!is_array($d) || !is_array($d['ly'] ?? null)) continue;
+            foreach ($d['ly'] as $row) {
+                if (!is_array($row)) continue;
+                $y = $row['year'] ?? null;
+                if (!$wholeNumber($y)) continue;
+                $first = $first === null ? $y : min($first, $y);
+                $last = $last === null ? $y : max($last, $y);
+                if ($y != $year) continue;
+                if (!$hasText($d['zfma'] ?? null) || !$hasText($d['zfmb'] ?? null) || !$hasText($row['lye'] ?? null) ||
+                    !$wholeNumber($d['zqage'] ?? null) || !$wholeNumber($d['zboz'] ?? null) || !$wholeNumber($row['age'] ?? null) ||
+                    $d['zqage'] < 1 || $row['age'] < $d['zqage'] || $row['age'] > $d['zboz']) return $panel;
+                $panel['status'] = 'active';
+                $panel['decade'] = ['index' => $k, 'text' => $d['zfma'] . $d['zfmb'],
+                    'start_age' => (int)$d['zqage'], 'end_age' => (int)$d['zboz']];
+                $panel['yearly'] = ['year' => $year, 'text' => $row['lye'], 'age' => (int)$row['age']];
+                return $panel;
+            }
+        }
+        if ($first !== null && $year < $first) $panel['status'] = 'before';
+        if ($last !== null && $year > $last) $panel['status'] = 'after';
+        return $panel;
     }
     /**
      * 组合本命和流转时刻进行客观分析
@@ -3715,11 +3776,18 @@ class paipan{
         if(!is_array($natalTg) || !is_array($natalDz) || count($natalTg) !== 4 || count($natalDz) !== 4){
             return ['error' => 'invalid_natal_pillars', 'message' => '本命四柱必须为长度为4的天干/地支数组'];
         }
-        $natalTg = array_values(array_map('intval', $natalTg));
-        $natalDz = array_values(array_map('intval', $natalDz));
+        $natalTg = array_values($natalTg);
+        $natalDz = array_values($natalDz);
         for($i = 0; $i < 4; $i++){
-            if($natalTg[$i] < 0 || $natalTg[$i] > 9 || $natalDz[$i] < 0 || $natalDz[$i] > 11){
-                return ['error' => 'invalid_natal_value', 'message' => '本命四柱天干或地支超出范围'];
+            foreach ([[$natalTg[$i], 9], [$natalDz[$i], 11]] as [$value, $max]) {
+                if (!is_numeric($value) || (float)$value != intval($value) || $value < 0 || $value > $max) {
+                    return ['error' => 'invalid_natal_value', 'message' => '本命四柱必须为有效的天干地支代码'];
+                }
+            }
+            $natalTg[$i] = intval($natalTg[$i]);
+            $natalDz[$i] = intval($natalDz[$i]);
+            if ($natalTg[$i] % 2 !== $natalDz[$i] % 2) {
+                return ['error' => 'invalid_natal_value', 'message' => '本命柱干支阴阳不匹配'];
             }
         }
         $J = $options['longitude'] ?? ($options['J'] ?? null);
@@ -3728,10 +3796,10 @@ class paipan{
         if($target === false){
             return ['error' => 'invalid_target_datetime', 'message' => '目标时刻无效'];
         }
-        $relations = $this->GetGX(array_merge($natalTg, [$target['year_panel']['pillar']['tg'], $target['month_panel']['pillar']['tg'], $target['day_panel']['pillar']['tg']]), array_merge($natalDz, [$target['year_panel']['pillar']['dz'], $target['month_panel']['pillar']['dz'], $target['day_panel']['pillar']['dz']]));
         $natalShensha = $this->GetShensha($natalTg, $natalDz, ['gender' => $options['gender'] ?? null]);
-        $buildPanel = function($layerKey, $targetIndex) use ($target, $relations){
+        $buildPanel = function($layerKey) use ($target, $natalTg, $natalDz){
             $panel = $target[$layerKey];
+            $relations = $this->GetGX(array_merge($natalTg, [$panel['pillar']['tg']]), array_merge($natalDz, [$panel['pillar']['dz']]));
             $panel['relations'] = [];
             $panel['shensha'] = [
                 'supported' => false,
@@ -3745,14 +3813,14 @@ class paipan{
                 'layer' => str_replace('_panel', '', $layerKey),
                 'rule_id' => 'shensha.transit.unsupported',
                 'title' => '流转神煞检查未启用',
-                'detail' => '仅输出本命神煞，流年/流月/流日目标检查暂未启用',
+                'detail' => '仅输出本命神煞，流转目标检查暂未启用',
                 'polarity' => 'neutral',
                 'participants' => [['scope' => 'natal', 'layer' => 'natal'], ['scope' => 'transit', 'layer' => str_replace('_panel', '', $layerKey)]],
             ];
             foreach($relations as $componentType => $items){
-                foreach($items as $idx => $item){
+                foreach($items as $item){
                     $positions = array_keys($item[0]);
-                    if(in_array($targetIndex, $positions, true) === false){
+                    if(in_array(4, $positions, true) === false){
                         continue;
                     }
                     $natalPositions = [];
@@ -3764,7 +3832,11 @@ class paipan{
                     if(empty($natalPositions)){
                         continue;
                     }
-                    $ruleId = 'gx.' . ($componentType === 0 ? 'tg' : 'dz') . '.' . $item[1][1] . '.' . md5($item[1][4] . implode(',', $positions));
+                    sort($natalPositions, SORT_NUMERIC);
+                    $values = $item[1][2];
+                    sort($values, SORT_NUMERIC);
+                    $ruleId = 'gx.' . ($componentType === 0 ? 'tg' : 'dz') . '.' . $item[1][1] . '.' . implode('-', $values) . '.' . $item[1][3];
+                    $relationIndex = count($panel['relations']);
                     $panel['relations'][] = [
                         'rule_id' => $ruleId,
                         'title' => $item[1][4],
@@ -3772,8 +3844,8 @@ class paipan{
                         'natal_pillars' => $natalPositions,
                         'target_pillar' => str_replace('_panel', '', $layerKey),
                     ];
-                    $panel['evidences'][] = [
-                        'id' => $layerKey . '.relation.' . $idx . '.' . ($componentType === 0 ? 'tg' : 'dz'),
+                    $evidence = [
+                        'id' => $layerKey . '.relation.' . $relationIndex,
                         'layer' => str_replace('_panel', '', $layerKey),
                         'rule_id' => $ruleId,
                         'title' => $item[1][4],
@@ -3786,8 +3858,27 @@ class paipan{
                             }, $natalPositions)
                         ),
                     ];
+                    if($componentType === 1 && $natalPositions === [2]){
+                        $evidence['topic'] = '伴侣关系';
+                        $evidence['detail'] = '流转地支与本命日支：' . $item[1][4];
+                    }
+                    $panel['evidences'][] = $evidence;
                 }
             }
+            // 与本命藏干十神采用同一查表方向：行是待查天干，列是本命日干。
+            $layer = str_replace('_panel', '', $layerKey);
+            $dayStem = $natalTg[2];
+            $stem = $panel['pillar']['tg'];
+            $god = $this->dgs[$stem][$dayStem];
+            $topics = ['学业进修', '同辈合作', '创作表达', '财务收支', '事业任职'];
+            $panel['evidences'][] = [
+                'id' => $layer . '.event.ten_god', 'layer' => $layer, 'rule_id' => 'event.transit_stem.ten_god',
+                'topic' => $topics[intdiv($god, 2)], 'ten_god' => $this->ssq[$god],
+                'title' => '流转天干相对本命日干的十神',
+                'detail' => '本命日干' . $this->ctg[$dayStem] . '，流转天干' . $this->ctg[$stem] . '：' . $this->ssq[$god],
+                'polarity' => 'neutral',
+                'participants' => [['scope' => 'natal', 'layer' => 'natal', 'pillar' => 2], ['scope' => 'transit', 'layer' => $layer, 'pillar' => $layer]],
+            ];
             return $panel;
         };
         return [
@@ -3816,13 +3907,14 @@ class paipan{
                 'lines' => $natalShensha['lines'],
                 'items' => $natalShensha['items'],
             ],
-            'year_panel' => $buildPanel('year_panel', 4),
-            'month_panel' => $buildPanel('month_panel', 5),
-            'day_panel' => $buildPanel('day_panel', 6),
+            'year_panel' => $buildPanel('year_panel'),
+            'month_panel' => $buildPanel('month_panel'),
+            'day_panel' => $buildPanel('day_panel'),
+            'hour_panel' => $buildPanel('hour_panel'),
             'meta' => [
                 'calculated_at' => date('c'),
-                'algorithm_version' => 'fortune_panels_v1',
-                'day_boundary_setting' => $this->zwz ? 'early_late_zi' : 'zi_00',
+                'algorithm_version' => 'fortune_panels_v2',
+                'day_boundary_setting' => $this->zwz ? 'early_late_zi' : 'zi_23',
             ],
         ];
     }

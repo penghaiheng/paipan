@@ -65,7 +65,7 @@ document.write("<script src='./js/fortune-panel.js?v="+Math.random()+"'><\/scrip
 	<div class="fortune-section">
 		<h3>指定时刻运势（Custom Time）</h3>
 		<div class="fortune-custom-form">
-			<input id="fortune-custom-datetime" type="datetime-local" />
+			<label>北京时间 <input id="fortune-custom-datetime" type="datetime-local" step="1" /></label>
 			<select id="fortune-profile-select"></select>
 			<button id="fortune-custom-calc" type="button">计算</button>
 		</div>
@@ -74,7 +74,7 @@ document.write("<script src='./js/fortune-panel.js?v="+Math.random()+"'><\/scrip
 	<div class="fortune-section">
 		<h3>已发生事件回看（Review）</h3>
 		<div class="fortune-review-form">
-			<input id="fortune-review-time" type="datetime-local" />
+			<label>事件北京时间 <input id="fortune-review-time" type="datetime-local" step="1" /></label>
 			<input id="fortune-review-label" type="text" placeholder="事件标签（如面试）" />
 			<textarea id="fortune-review-note" placeholder="备注"></textarea>
 			<button id="fortune-review-save" type="button">保存回看</button>

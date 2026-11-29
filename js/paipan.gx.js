@@ -360,7 +360,7 @@ function GetGX(tg, dz) {
 						b3:for (var jj in list[gx[0]]){ //其实仅针对地支有这种情况
 							var [fd2, gx2] = list[gx[0]][jj];
 							if(gx2[1] == excludes[expect]){
-								if(array_intersect(gx[2], gx2[2])){
+								if(!empty(array_intersect(gx[2], gx2[2]))){
 									break b1;
 								}
 							}
