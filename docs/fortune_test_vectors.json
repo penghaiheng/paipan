@@ -4,9 +4,11 @@
     "Historical charts and 2024 seasonal cutovers independently checked with SXWNL obb.mingLiBaZi (sxwnl/source/lunar.js); the fixed fixtures do not call it at test time. 2024 立春 is about 16:27 on Feb 4; 惊蛰 is about 10:22 on Mar 5.",
     "2000-01-07 is a 甲子 day (Gregorian noon JDN 2451551; day index = (JDN+49) mod 60). 2024-02-29 is 癸亥, followed by 甲子. At 23:00 the hour starts the next day's 子 sequence in BOTH modes; only the day pillar differs.",
     "At 116.4°E, 2024-03-01 01:10 standard is about 00:43 apparent solar time, so the hour changes from 乙丑 to 甲子.",
+    "At 113.93°E, 22.5332°N (Shenzhen), 2024-02-04 16:30 Beijing is after 立春 even though apparent solar time reads 15:51. Both natal and transit have 甲辰年 丙寅月.",
     "The 1996 小暑 pair is an internal model regression, not an external astronomical claim to the second: a whole-hour +10s adjustment must not shift 04:00:00 across the model's 节 boundary."
   ],
   "natal_charts": {
+    "shenzhen_lichun": {"birth": "2024-02-04T16:30:00", "gender": 1, "pillars": ["甲辰", "丙寅", "戊戌", "庚申"]},
     "founding_day": {"birth": "1949-10-01T15:15:00", "gender": 0, "pillars": ["己丑", "癸酉", "甲子", "壬申"]},
     "jiazi_day": {"birth": "2000-01-07T12:30:00", "gender": 1, "pillars": ["己卯", "丁丑", "甲子", "庚午"]},
     "before_1984_lichun": {"birth": "1984-02-02T08:15:00", "gender": 0, "pillars": ["癸亥", "乙丑", "丙寅", "壬辰"]},
@@ -19,6 +21,7 @@
     {"name": "historical_2000", "natal": "founding_day", "target": "2000-01-07T12:30:00", "pillars": ["己卯", "丁丑", "甲子", "庚午"]},
     {"name": "before_lichun", "natal": "jiazi_day", "target": "2024-02-04T16:26:00", "pillars": ["癸卯", "乙丑", "戊戌", "庚申"]},
     {"name": "after_lichun", "natal": "jiazi_day", "target": "2024-02-04T16:28:00", "pillars": ["甲辰", "丙寅", "戊戌", "庚申"]},
+    {"name": "solar_lichun_shenzhen", "natal": "shenzhen_lichun", "target": "2024-02-04T16:30:00", "location": {"longitude": 113.93, "latitude": 22.5332}, "pillars": ["甲辰", "丙寅", "戊戌", "庚申"]},
     {"name": "before_jingzhe", "natal": "founding_day", "target": "2024-03-05T10:20:00", "pillars": ["甲辰", "丙寅", "戊辰", "丁巳"]},
     {"name": "after_jingzhe", "natal": "founding_day", "target": "2024-03-05T10:24:00", "pillars": ["甲辰", "丁卯", "戊辰", "丁巳"]},
     {"name": "leap_day_before_zi", "natal": "before_1984_lichun", "target": "2024-02-29T22:59:59", "pillars": ["甲辰", "丙寅", "癸亥", "癸亥"]},

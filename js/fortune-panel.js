@@ -149,6 +149,7 @@
     var rt = {
       input_datetime: parts,
       time_basis: 'standard',
+      standard_jd: baseJd,
       effective_jd: baseJd,
       standard_datetime: parts,
       effective_datetime: parts,
@@ -177,14 +178,13 @@
     var time = resolveEffectiveDateTime(parts, coord);
     if (!time) return null;
     var ed = time.effective_datetime;
-    var gz = p.GetGZ(ed.year, ed.month, ed.day, ed.hour, ed.minute, ed.second);
+    var gz = p.GetGZ(ed.year, ed.month, ed.day, ed.hour, ed.minute, ed.second, time.standard_jd);
     if (!gz) return null;
 
     var tg = gz[0];
     var dz = gz[1];
     var ob = gz[2];
-    var effectiveJd = p.Jdays(ed.year, ed.month, ed.day, ed.hour, ed.minute, ed.second);
-    var jm = locateJieMonth(effectiveJd, ob.jr);
+    var jm = locateJieMonth(time.standard_jd, ob.jr);
 
     var yearStartJd = p.GetAdjustedJQ(ob.ty - 1, false)[21];
     var yearNextJd = p.GetAdjustedJQ(ob.ty, false)[21];
@@ -285,8 +285,9 @@
         if (keys.indexOf(targetIndex) === -1) continue;
         var natalPositions = keys.filter(function (k) { return k >= 0 && k <= 3; });
         if (natalPositions.length === 0) continue;
+        var values = meta[2].slice().sort(function (a, b) { return a - b; });
         result.push({
-          rule_id: 'gx.' + (comp === 0 ? 'tg' : 'dz') + '.' + meta[1] + '.' + i,
+          rule_id: 'gx.' + (comp === 0 ? 'tg' : 'dz') + '.' + meta[1] + '.' + values.join('-') + '.' + meta[3],
           title: meta[4],
           component: comp === 0 ? 'tg' : 'dz',
           natal_pillars: natalPositions,
@@ -335,6 +336,9 @@
         first = Math.min(first, row.year);
         last = Math.max(last, row.year);
         if (row.year !== year) continue;
+        if (![d.zfma, d.zfmb, row.lye].every(function (s) { return typeof s === 'string' && s.trim() !== ''; }) ||
+            ![d.zqage, d.zboz, row.age].every(Number.isInteger) ||
+            d.zqage < 1 || row.age < d.zqage || row.age > d.zboz) return panel;
         panel.status = 'active';
         panel.decade = { index: k, text: d.zfma + d.zfmb, start_age: d.zqage, end_age: d.zboz };
         panel.yearly = { year: row.year, text: row.lye, age: row.age };
@@ -546,9 +550,9 @@
 
     var boundaryHtml = '';
     if (panel.boundary && panel.boundary.type === 'lichun') {
-      boundaryHtml = '立春边界：' + partsToText(panel.boundary.start.datetime) + ' ～ ' + partsToText(panel.boundary.next.datetime);
+      boundaryHtml = '立春边界（北京时间）：' + escapeHtml(partsToText(panel.boundary.start.datetime)) + ' ～ ' + escapeHtml(partsToText(panel.boundary.next.datetime));
     } else if (panel.boundary && panel.boundary.type === 'jieqi') {
-      boundaryHtml = '当前节：' + escapeHtml(panel.boundary.current_jie) + '（' + partsToText(panel.boundary.start.datetime) + '）→ 下节：' + escapeHtml(panel.boundary.next_jie) + '（' + partsToText(panel.boundary.next.datetime) + '）';
+      boundaryHtml = '当前节（北京时间）：' + escapeHtml(panel.boundary.current_jie) + '（' + escapeHtml(partsToText(panel.boundary.start.datetime)) + '）→ 下节：' + escapeHtml(panel.boundary.next_jie) + '（' + escapeHtml(partsToText(panel.boundary.next.datetime)) + '）';
     } else if (panel.boundary && panel.boundary.type === 'shichen') {
       boundaryHtml = '时辰边界：' + escapeHtml(panel.boundary.label);
     } else if (panel.boundary) {

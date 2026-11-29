@@ -54,6 +54,19 @@ async function check() {
   assert.deepEqual(Object.values(result.effective_datetime), Array.from(expected));
   assert.notEqual(result.meta.effective_datetime, dst.meta.effective_datetime);
 
+  const birth = [2024, 2, 4, 16, 30, 0];
+  const lichun = await snapshot('2024-02-04T16:30:00', 'true-solar-v1');
+  assert.equal(lichun.month_panel.boundary.current_jie, '立春');
+  assert.equal(lichun.month_panel.boundary.month_index, 0);
+  for (const gender of [0, 1]) {
+    const standard = ctx.p.fatemaps(gender, ...birth);
+    const local = ctx.p.fatemaps(gender, ...birth, 113.93, 22.5332);
+    assert.deepEqual(Array.from(local.zty.slice(3, 5)), [15, 51]);
+    assert.equal(local.qyy_desc, standard.qyy_desc);
+    assert.equal(local.qyy_desc2, standard.qyy_desc2);
+  }
+  assert.equal(ctx.p.GetGZ(...birth, ctx.p.Jdays(...birth) + 10), false);
+
   // Capture the Today request made by the actual DOM ready handler.
   let today;
   api.snapshot = payload => { today = payload; return new Promise(() => {}); };

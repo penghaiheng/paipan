@@ -40,4 +40,28 @@ foreach ([
         $results[] = compact('gender', 'year', 'month', 'panel') + ['omit' => [$k, $i]];
     }
 }
+[$gender, $year, $month] = [0, 2009, 3];
+$target = $p->GetFortunePillars($year, $month, 15, 12);
+// Only the lookup runs with warnings promoted; the natal calendar has legacy cache warnings.
+set_error_handler(static function ($severity, $message) {
+    throw new ErrorException($message, 0, $severity);
+});
+$row = ['year' => $year, 'lye' => '己丑', 'age' => 20];
+$d = ['zfma' => '癸', 'zfmb' => '未', 'zqage' => 20, 'zboz' => 29, 'ly' => [$row]];
+foreach ([
+    ['ly' => [['year' => $year]]],
+    array_replace($d, ['ly' => [['year' => $year]]]),
+    array_diff_key($d, ['zboz' => true]),
+    array_replace($d, ['zfma' => ' ']),
+    array_replace($d, ['ly' => [array_replace($row, ['age' => '20'])]]),
+    array_replace($d, ['ly' => [array_replace($row, ['age' => 30])]]),
+] as $bad) {
+    $dy = [$bad];
+    $panel = $p->GetFortuneDayun(['dy' => $dy], $target);
+    if ($panel['status'] !== 'unknown' || $panel['decade'] !== null || $panel['yearly'] !== null) {
+        throw new RuntimeException('Incomplete match must not be active');
+    }
+    $results[] = compact('gender', 'year', 'month', 'panel', 'dy');
+}
+restore_error_handler();
 echo in_array('--json', $argv, true) ? json_encode($results) : "大运年表 PHP checks passed\n";

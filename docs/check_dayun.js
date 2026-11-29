@@ -15,9 +15,10 @@ require('../js/fortune-panel.js');
 
 (async () => {
   const fatemaps = p.fatemaps;
-  for (const { gender, year, month, panel, omit } of cases) {
+  for (const { gender, year, month, panel, omit, dy } of cases) {
     p.fatemaps = function (...args) {
       const fm = fatemaps.apply(this, args);
+      if (dy) fm.dy = dy;
       if (omit) delete fm.dy[omit[0]].ly[omit[1]];
       return fm;
     };

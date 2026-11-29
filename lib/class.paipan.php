@@ -1456,7 +1456,7 @@ class paipan{
 	private function zty($jd, $J, $W=null) {
 		$jd = floatval($jd);
 		$J = (is_null($J) === true) ? $this->J : floatval($J);
-		$W = (is_null($J) === true) ? $this->W : floatval($W);
+		$W = is_null($W) ? $this->W : floatval($W);
 		
 		[$utrise, $utset, $dt, $trise, $tset] = $this->risenset($jd, $J, $W, 2);
 		
@@ -2385,9 +2385,10 @@ class paipan{
      * @param int $hh (0-23)
      * @param int $mt (0-59),分钟,在跨节的时辰上会需要,有的排盘忽略跨节
      * @param int $ss (0-59),秒数
+     * @param float|null $standardJd 同一瞬间的北京时间儒略日，仅用于交节；省略时使用传入的钟表时间
      * @return false/array(天干, 地支, 附加资料)
      */
-    public function GetGZ($yy, $mm, $dd, $hh, $mt = 0, $ss = 0) {
+    public function GetGZ($yy, $mm, $dd, $hh, $mt = 0, $ss = 0, $standardJd = null) {
         $yy = floatval($yy);
         $mm = floatval($mm);
         $dd = floatval($dd);
@@ -2399,8 +2400,11 @@ class paipan{
             return false;
         }
         
-        $spcjd = $this->Jdays($yy, $mm, $dd, $hh, $mt, $ss);
-        if ($spcjd === false) {
+        // 年月比较北京时间的交节瞬间；日时仍按传入的钟表读数。
+        $clockJd = $this->Jdays($yy, $mm, $dd, $hh, $mt, $ss);
+        $termJd = $standardJd ?? $clockJd;
+        if ($clockJd === false || !is_finite($clockJd) || !is_numeric($termJd) ||
+            !is_finite((float)$termJd) || abs($termJd - $clockJd) > 2) {
             return false;
         }
         
@@ -2408,7 +2412,7 @@ class paipan{
         for($ty = $yy; ; $ty--){ //公历年的立春在前一年春分开始的数组中
             $dj = $this->GetAdjustedJQ($ty, false);
             $jr = array_merge($dj, $jr); //往前插入
-            if($spcjd >= $dj[21]){ //dj[21]為立春,約在2月5日前後,若小於dj[21],則屬於前一個節氣年
+            if($termJd >= $dj[21]){ //dj[21]為立春,約在2月5日前後,若小於dj[21],則屬於前一個節氣年
                 $ty++;
                 break;
             }
@@ -2420,7 +2424,7 @@ class paipan{
         $tg[0] = $ygz % 10; //年干
         $dz[0] = $ygz % 12; //年支
         for ($j = 0; ; $j++) {
-            if ($spcjd < $jr[21 + 2*$j]) {
+            if ($termJd < $jr[21 + 2*$j]) {
                 $tm = $j - 1;
                 break;
             } //已超過指定時刻,故應取前一個節氣
@@ -3250,22 +3254,23 @@ class paipan{
         }
         $rt = []; //要返回的数组 return
         
+        $effectiveJd = $spcjd; // spcjd 保持北京时间，用于交节和起运。
         if(is_null($J) === false){ //需要转地方真太阳时
             $rt['pty'] = $spcjd - ($this->J - floatval($J)) * 4 / 60 / 24;
             $rt['pty'] = $this->Jtime($rt['pty']); //地方平太阳时
             
-            $spcjd = $this->zty($spcjd, $J, $W); //采用真太阳时排盘,这里有点疑问: 对应的廿四节气的计算是否也要转为真太阳时呢?
-            $rt['zty'] = $this->Jtime($spcjd); //地方真太阳时
+            $effectiveJd = $this->zty($spcjd, $J, $W);
+            $rt['zty'] = $this->Jtime($effectiveJd); //地方真太阳时
         }
         
-        [$yy, $mm, $dd, $hh, $mt, $ss] = $this->Jtime($spcjd); //假设hh传了>24的数字,此处修正
+        [$yy, $mm, $dd, $hh, $mt, $ss] = $this->Jtime($effectiveJd); // 日时柱使用有效钟表读数
         
         $nwx = [0, 0, 0, 0, 0]; //五行数量 number of WuXing 这里不计算藏干里的
         $nyy = [0, 0]; //阴阳数量 number of YinYang 这里不计算藏干里的
         
         $szs = [1,6,10,9,10,9,7,0,4,3]; //日干對地支爲"子"者所對應的運程代碼
 
-        [$tg, $dz, $ob] = $this->GetGZ($yy, $mm, $dd, $hh, $mt, $ss);
+        [$tg, $dz, $ob] = $this->GetGZ($yy, $mm, $dd, $hh, $mt, $ss, $spcjd);
         
         //計算年月日時辰等四柱干支的陰陽屬性和個數及五行屬性和個數
         $yytg = []; //YinYang TianGan
@@ -3438,7 +3443,7 @@ class paipan{
             $rt['dy'][$k]['ly'][$i]['lye'] = $lye[$j] = $this->ctg[$lyean[$j]] . $this->cdz[$lyebn[$j]]; //取流年所對應的干支文字
         }
         
-        $xz = $this->GetXZ($yy, $mm, $dd, $hh, $mt, $ss);
+        $xz = $this->GetXZ(...$this->Jtime($spcjd)); // 中气边界同样按北京时间比较
         
         $rt['mz'] = $this->mz[$xb]; //命造乾坤
         $rt['xb'] = $this->xb[$xb]; //性别0男1女
@@ -3627,13 +3632,12 @@ class paipan{
             return false;
         }
         $ed = $time['effective_datetime'];
-        $gz = $this->GetGZ($ed['year'], $ed['month'], $ed['day'], $ed['hour'], $ed['minute'], $ed['second']);
+        $gz = $this->GetGZ($ed['year'], $ed['month'], $ed['day'], $ed['hour'], $ed['minute'], $ed['second'], $time['spcjd']);
         if($gz === false){
             return false;
         }
         [$tg, $dz, $ob] = $gz;
-        $spcjd = $this->Jdays($ed['year'], $ed['month'], $ed['day'], $ed['hour'], $ed['minute'], $ed['second']);
-        $jieMonth = $this->locateJieMonth($spcjd, $ob['jr']);
+        $jieMonth = $this->locateJieMonth($time['spcjd'], $ob['jr']);
         $monthTgByWuhu = $this->getWuhuMonthStem($tg[0], $jieMonth['month_index']);
         $monthDzByJie = $this->posMod(2 + $jieMonth['month_index'], 12);
         $yearStartJd = $this->GetAdjustedJQ($ob['ty'] - 1, false)[21];
@@ -3733,16 +3737,27 @@ class paipan{
         $panel = ['basis' => 'fatemaps.dy.ly.year', 'precision' => 'year_table', 'status' => 'unknown', 'effective_year' => $year,
             'decade' => null, 'yearly' => null];
         if (!is_int($year) || !is_array($fatemaps['dy'] ?? null)) return $panel;
+        // fatemaps may represent whole-number ages and years as floats.
+        $wholeNumber = static function ($value) {
+            return is_int($value) || (is_float($value) && is_finite($value) && floor($value) === $value);
+        };
+        $hasText = static function ($value) {
+            return is_string($value) && preg_match('/\S/u', $value) === 1;
+        };
         $first = null;
         $last = null;
         foreach ($fatemaps['dy'] as $k => $d) {
-            if (!is_array($d['ly'] ?? null)) continue;
+            if (!is_array($d) || !is_array($d['ly'] ?? null)) continue;
             foreach ($d['ly'] as $row) {
+                if (!is_array($row)) continue;
                 $y = $row['year'] ?? null;
-                if (!is_int($y) && !(is_float($y) && floor($y) === $y && is_finite($y))) continue;
+                if (!$wholeNumber($y)) continue;
                 $first = $first === null ? $y : min($first, $y);
                 $last = $last === null ? $y : max($last, $y);
                 if ($y != $year) continue;
+                if (!$hasText($d['zfma'] ?? null) || !$hasText($d['zfmb'] ?? null) || !$hasText($row['lye'] ?? null) ||
+                    !$wholeNumber($d['zqage'] ?? null) || !$wholeNumber($d['zboz'] ?? null) || !$wholeNumber($row['age'] ?? null) ||
+                    $d['zqage'] < 1 || $row['age'] < $d['zqage'] || $row['age'] > $d['zboz']) return $panel;
                 $panel['status'] = 'active';
                 $panel['decade'] = ['index' => $k, 'text' => $d['zfma'] . $d['zfmb'],
                     'start_age' => (int)$d['zqage'], 'end_age' => (int)$d['zboz']];
@@ -3761,11 +3776,18 @@ class paipan{
         if(!is_array($natalTg) || !is_array($natalDz) || count($natalTg) !== 4 || count($natalDz) !== 4){
             return ['error' => 'invalid_natal_pillars', 'message' => '本命四柱必须为长度为4的天干/地支数组'];
         }
-        $natalTg = array_values(array_map('intval', $natalTg));
-        $natalDz = array_values(array_map('intval', $natalDz));
+        $natalTg = array_values($natalTg);
+        $natalDz = array_values($natalDz);
         for($i = 0; $i < 4; $i++){
-            if($natalTg[$i] < 0 || $natalTg[$i] > 9 || $natalDz[$i] < 0 || $natalDz[$i] > 11){
-                return ['error' => 'invalid_natal_value', 'message' => '本命四柱天干或地支超出范围'];
+            foreach ([[$natalTg[$i], 9], [$natalDz[$i], 11]] as [$value, $max]) {
+                if (!is_numeric($value) || (float)$value != intval($value) || $value < 0 || $value > $max) {
+                    return ['error' => 'invalid_natal_value', 'message' => '本命四柱必须为有效的天干地支代码'];
+                }
+            }
+            $natalTg[$i] = intval($natalTg[$i]);
+            $natalDz[$i] = intval($natalDz[$i]);
+            if ($natalTg[$i] % 2 !== $natalDz[$i] % 2) {
+                return ['error' => 'invalid_natal_value', 'message' => '本命柱干支阴阳不匹配'];
             }
         }
         $J = $options['longitude'] ?? ($options['J'] ?? null);
@@ -3796,7 +3818,7 @@ class paipan{
                 'participants' => [['scope' => 'natal', 'layer' => 'natal'], ['scope' => 'transit', 'layer' => str_replace('_panel', '', $layerKey)]],
             ];
             foreach($relations as $componentType => $items){
-                foreach($items as $idx => $item){
+                foreach($items as $item){
                     $positions = array_keys($item[0]);
                     if(in_array(4, $positions, true) === false){
                         continue;
@@ -3811,7 +3833,9 @@ class paipan{
                         continue;
                     }
                     sort($natalPositions, SORT_NUMERIC);
-                    $ruleId = 'gx.' . ($componentType === 0 ? 'tg' : 'dz') . '.' . $item[1][1] . '.' . $idx;
+                    $values = $item[1][2];
+                    sort($values, SORT_NUMERIC);
+                    $ruleId = 'gx.' . ($componentType === 0 ? 'tg' : 'dz') . '.' . $item[1][1] . '.' . implode('-', $values) . '.' . $item[1][3];
                     $relationIndex = count($panel['relations']);
                     $panel['relations'][] = [
                         'rule_id' => $ruleId,

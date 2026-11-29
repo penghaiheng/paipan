@@ -63,6 +63,21 @@ if (($argv[1] ?? '') === '--vectors-json') {
 }
 
 // 1) 流年立春边界前后（使用实际计算出的立春时刻 ±1s）
+$birth = [2024, 2, 4, 16, 30, 0]; // 深圳地方真太阳时仍为 15:51，北京已交立春。
+$solar = $p->GetFortunePillars(...array_merge($birth, [113.93, 22.5332]));
+report_case($solar['month_panel']['boundary']['current_jie'] === '立春' &&
+    $solar['month_panel']['boundary']['month_index'] === 0, '真太阳时节月边界使用北京时间');
+foreach ([0, 1] as $gender) {
+    $standard = $p->fatemaps($gender, ...$birth);
+    $local = $p->fatemaps($gender, ...array_merge($birth, [113.93, 22.5332]));
+    report_case($local['qyy_desc'] === $standard['qyy_desc'] && $local['qyy_desc2'] === $standard['qyy_desc2'],
+        "真太阳时按同一瞬间计算起运 (gender=$gender)");
+}
+report_case($p->GetGZ(...array_merge($birth, [$p->Jdays(...$birth) + 10])) === false, '拒绝与地方时不符的交节时间基准');
+$defaultLat = $p->fatemaps(0, ...array_merge($birth, [113.93]));
+$explicitLat = $p->fatemaps(0, ...array_merge($birth, [113.93, 35]));
+report_case($defaultLat['zty'] === $explicitLat['zty'], '省略纬度按北纬35度计算');
+
 $seed = call_fortune($p, [2027, 2, 4, 12, 0, 0]);
 $lichunStart = $seed['year_panel']['boundary']['start']['datetime'];
 $before = plus_seconds($p, $lichunStart, -1);
@@ -159,6 +174,12 @@ foreach (array_keys($found) as $k) {
 }
 
 // 7) 端到端结构
+foreach (['invalid', null, 2.5, 1, 10] as $badStem) {
+    $tg = $natalTg;
+    $tg[2] = $badStem;
+    $bad = $p->AnalyzeFortuneAt($tg, $natalDz, 2027, 3, 1);
+    report_case(($bad['error'] ?? '') === 'invalid_natal_value', '不为无效本命日干生成事项证据：' . json_encode($badStem));
+}
 report_case(isset($a['year_panel']['pillar']) && isset($a['year_panel']['boundary']), 'AnalyzeFortuneAt 返回流年 panel 结构完整');
 report_case(isset($a['month_panel']['pillar']) && isset($a['month_panel']['boundary']), 'AnalyzeFortuneAt 返回流月 panel 结构完整');
 report_case(isset($a['day_panel']['pillar']) && isset($a['day_panel']['boundary']), 'AnalyzeFortuneAt 返回流日 panel 结构完整');
@@ -167,7 +188,7 @@ report_case(isset($a['day_panel']['pillar']) && isset($a['day_panel']['boundary'
 passthru('node ' . escapeshellarg(__DIR__ . '/check_fortune_js.js') . ' ' . escapeshellarg(PHP_BINARY), $status);
 report_case($status === 0, '共享固定四柱与 PHP/JS 运势结果一致', "Node runner exited with status {$status}");
 // check_dayun.js runs check_dayun.php and compares each PHP row to a browser snapshot.
-foreach (['check_dayun.js', 'check_fortune_input_js.js'] as $runner) {
+foreach (['check_dayun.js', 'check_fortune_input_js.js', 'check_gx.js'] as $runner) {
     passthru('node ' . escapeshellarg(__DIR__ . '/' . $runner), $status);
     report_case($status === 0, $runner, "Node runner exited with status {$status}");
 }

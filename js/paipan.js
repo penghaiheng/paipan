@@ -1430,7 +1430,7 @@ function paipan() {
 	this.zty = function(jd, J, W) {
 		var jd = this.floatval(jd);
 		var J = (J === undefined) ? this.J : this.floatval(J);
-		var W = (W === undefined) ? this.W : this.floatval(W);
+		var W = (W == null) ? this.W : this.floatval(W);
 		
 		var [utrise, utset, dt, trise, tset] = this.risenset(jd, J, W, 2);
 		
@@ -2363,9 +2363,10 @@ function paipan() {
      * @param int hh(0-23)
      * @param int mt(0-59),分钟,在跨节的时辰上会需要,有的排盘忽略跨节
      * @param int ss(0-59),秒数
+     * @param number|null standardJd 同一瞬间的北京时间儒略日，仅用于交节；省略时使用传入的钟表时间
      * @return false/array(天干, 地支, 附加资料)
      */
-    this.GetGZ = function(yy, mm, dd, hh, mt, ss) {
+    this.GetGZ = function(yy, mm, dd, hh, mt, ss, standardJd = null) {
         var yy = this.floatval(yy);
         var mm = this.floatval(mm);
         var dd = this.floatval(dd);
@@ -2377,8 +2378,10 @@ function paipan() {
             return false;
         }
 
-        var spcjd = this.Jdays(yy, mm, dd, hh, mt, ss);
-        if (spcjd === false) {
+        // 年月比较北京时间的交节瞬间；日时仍按传入的钟表读数。
+        var clockJd = this.Jdays(yy, mm, dd, hh, mt, ss);
+        var termJd = standardJd === null ? clockJd : standardJd;
+        if (!Number.isFinite(clockJd) || !Number.isFinite(termJd) || Math.abs(termJd - clockJd) > 2) {
             return false;
         }
 		
@@ -2386,7 +2389,7 @@ function paipan() {
 		for(var ty = yy; ; ty--){ //公历年的立春在前一年春分开始的数组中
 			var dj = this.GetAdjustedJQ(ty, false);
 			jr = dj.concat(jr); //往前插入
-			if(spcjd >= dj[21]){ //dj[21]為立春,約在2月5日前後,若小於dj[21],則屬於前一個節氣年
+			if(termJd >= dj[21]){ //dj[21]為立春,約在2月5日前後,若小於dj[21],則屬於前一個節氣年
 				ty++;
 				break;
 			}
@@ -2398,7 +2401,7 @@ function paipan() {
         tg[0] = ygz % 10; //年干
         dz[0] = ygz % 12; //年支
         for (var j = 0; ; j++) {
-            if (spcjd < jr[21 + 2*j]) {
+            if (termJd < jr[21 + 2*j]) {
                 var tm = j - 1;
                 break;
             } //已超過指定時刻,故應取前一個節氣
@@ -2608,23 +2611,24 @@ function paipan() {
         }
 		
 		var rt = []; //要返回的数组 return
+		var effectiveJd = spcjd; // spcjd 保持北京时间，用于交节和起运。
 		
 		if(J !== undefined){ //有传参,需要转地方真太阳时
 			rt['pty'] = spcjd - (this.J - this.floatval(J)) * 4 / 60 / 24; //计算地方平太阳时,每经度时差4分钟
 			rt['pty'] = this.Jtime(rt['pty']); //地方平太阳时
 
-			spcjd = this.zty(spcjd, J, W); //采用真太阳时排盘,这里有点疑问: 对应的廿四节气的计算是否也要转为真太阳时呢?
-			rt['zty'] = this.Jtime(spcjd); //地方真太阳时
+			effectiveJd = this.zty(spcjd, J, W);
+			rt['zty'] = this.Jtime(effectiveJd); //地方真太阳时
 		}
 		
-        var [yy, mm, dd, hh, mt, ss] = this.Jtime(spcjd); //假设hh传了>24的数字,此处修正
+        var [yy, mm, dd, hh, mt, ss] = this.Jtime(effectiveJd); // 日时柱使用有效钟表读数
 
         var nwx = [0, 0, 0, 0, 0]; //五行数量 number of WuXing 这里不计算藏干里的
         var nyy = [0, 0]; //阴阳数量 number of YinYang 这里不计算藏干里的
 
         var szs = [1, 6, 10, 9, 10, 9, 7, 0, 4, 3]; //日干對地支爲"子"者所對應的運程代碼
 
-        var [tg, dz, ob] = this.GetGZ(yy, mm, dd, hh, mt, ss);
+        var [tg, dz, ob] = this.GetGZ(yy, mm, dd, hh, mt, ss, spcjd);
 
         //計算年月日時辰等四柱干支的陰陽屬性和個數及五行屬性和個數
         var yytg = []; //YinYang TianGan
@@ -2799,7 +2803,7 @@ function paipan() {
             rt['dy'][k]['ly'][i]['lye'] = lye[j] = this.ctg[lyean[j]] + this.cdz[lyebn[j]]; //取流年所對應的干支文字
         }
 
-		var xz = this.GetXZ(yy, mm, dd, hh, mt, ss);
+		var xz = this.GetXZ(...this.Jtime(spcjd)); // 中气边界同样按北京时间比较
 
         rt['mz'] = this.mz[xb]; //命造乾坤
         rt['xb'] = this.xb[xb]; //性别0男1女

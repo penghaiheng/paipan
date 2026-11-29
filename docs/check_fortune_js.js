@@ -30,6 +30,10 @@ require(script('paipan.js'));
 vm.runInThisContext(fs.readFileSync(script('paipan.gx.js'), 'utf8'), { filename: script('paipan.gx.js') });
 require(script('fortune-panel.js'));
 
+// Rule identities describe the GX definition, not an occurrence in a chart.
+const ruleIdsByTitle = new Map(GX.map(([component, type, values, result, title]) =>
+  [title, `gx.${component ? 'dz' : 'tg'}.${type}.${[...values].sort((a, b) => a - b).join('-')}.${result}`]));
+
 function snapshot(v, chart) {
   const birth = chart.birth.split(/[-T:]/);
   inputs = { 'input[name="xb"]:checked': chart.gender };
@@ -61,6 +65,13 @@ function validate(label, row, v, chart) {
     equal(`${label}.${layer}.pillar [text,tg,dz,gz]`, [panel.pillar.text, tg, dz, gz],
       [text, stems.indexOf(text[0]), branches.indexOf(text[1]), cycle.indexOf(text)]);
     equal(`${label}.${layer}.transit_shensha`, panel.shensha.supported, false);
+    panel.relations.forEach((relation, index) => {
+      const ruleId = ruleIdsByTitle.get(relation.title);
+      if (!ruleId) throw new Error(`Unknown GX definition: ${relation.title}`);
+      equal(`${label}.${layer}.${relation.title}.rule_id`, relation.rule_id, ruleId);
+      const occurrence = panel.evidences.filter(item => item.id === `${layer}_panel.relation.${index}`);
+      equal(`${label}.${layer}.occurrence ${index}`, occurrence.map(item => item.rule_id), [ruleId]);
+    });
     const events = panel.evidences.filter(e => e.rule_id === 'event.transit_stem.ten_god');
     equal(`${label}.${layer}.event count`, events.length, 1);
     const e = events[0];
@@ -86,10 +97,9 @@ function validate(label, row, v, chart) {
   }
 }
 
-// Relation IDs and encounter order are engine-specific. Compare the actual
-// rule matches and natal positions, preserving duplicate hits.
+// Compare rule identities and natal positions without relying on encounter order.
 function relationKeys(panel) {
-  return panel.relations.map(r => JSON.stringify([r.component, r.title, r.target_pillar,
+  return panel.relations.map(r => JSON.stringify([r.rule_id, r.component, r.title, r.target_pillar,
     [...r.natal_pillars].sort((a, b) => a - b)])).sort();
 }
 
