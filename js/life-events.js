@@ -42,7 +42,11 @@
       }
       return hits;
     }
-    const list = hits => hits.length ? hits.join('、') : '盘中无可列举的年份';
+    function card(title, summary, groups, note) {
+      const text = [summary, ...groups.map(([label, hits]) =>
+        label + '：' + (hits.join('、') || '盘中无可列举的年份')), note].join('。');
+      return { title, text, summary, groups, note };
+    }
 
     function palace(pillar, label) {
       return examples(row => {
@@ -62,11 +66,11 @@
 
     const marriage = palace(2, '日支');
     return [
-      { title: '婚姻关系', text: `年表内有 ${marriage.length} 个关系参考年份。传统以日支为夫妻宫，合、冲分别借指协调与磨合：${list(marriage)}。参考年份不是婚期，多个年份也不代表多段婚姻。` },
-      { title: '财运强弱', text: `年表流年天干中${wealth.length ? '出现财星' : '未见财星'}。日干所克为财星，财的符号较强：${list(wealth)}；与日干同五行则为比劫，财的符号相对较弱：${list(peers)}。强弱仅指财星是否显现，不表示实际盈亏。` },
-      { title: '事业转折', text: `克日干的流年天干称官杀，传统借指责任与约束。可用来回顾职责变化的节点：${list(office)}。不据此预测升迁或转职。` },
-      { title: '子女与照护', text: `八字不能判断是否会有后代或子女性别。传统以时支为子女宫，以下合冲年份仅供回顾家庭照护与代际沟通：${list(palace(3, '时支'))}。` },
-      { title: '健康与作息', text: `八字不能预测重大疾病的发生时间或预期寿命。月支对应出生节令，以下相冲年份仅供回顾生活节律：${list(rhythm)}。这些年份不表示健康风险；如有不适，请咨询医生。` }
+      card('婚姻关系', `年表内有 ${marriage.length} 个关系参考年份。`, [['夫妻宫 · 六合 / 六冲', marriage]], '参考年份不是婚期，也不代表婚姻次数。'),
+      card('财运强弱', `年表流年天干中${wealth.length ? '出现财星' : '未见财星'}。`, [['财星较强 · 正财 / 偏财', wealth], ['财星较弱 · 比肩 / 劫财', peers]], '强弱仅指财星是否显现，不表示实际盈亏。'),
+      card('事业转折', '以流年官杀为线索，回顾职责变化。', [['官杀 · 正官 / 七杀', office]], '不据此预测升迁或转职。'),
+      card('子女与照护', '以时支合冲为线索，回顾家庭照护。', [['子女宫 · 六合 / 六冲', palace(3, '时支')]], '八字不能判断是否会有后代或子女性别。'),
+      card('健康与作息', '以月支六冲为线索，回顾生活节律。', [['月支 · 六冲', rhythm]], '这些年份不表示健康风险。八字不能预测重病时间或预期寿命。')
     ];
   }
 

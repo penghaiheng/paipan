@@ -16,7 +16,12 @@ summary { cursor: pointer; font-weight: 650; }
 #text, .fortune-review-form textarea { width: 100%; resize: vertical; }
 #text { height: 22rem; }
 .fortune-panel-block, .event-card { background: #f4f8f6; border-left: .25rem solid #458774; margin: .65rem 0; padding: .75rem 1rem; }
-.event-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .75rem; }
+.event-grid { display: grid; gap: .9rem; }
+.birth-pillars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem; }
+.birth-pillars div { text-align: center; padding: .5rem; border-radius: .5rem; background: #edf5f2; }
+.birth-pillars dd { margin: 0; color: #17544c; font-size: 1.4rem; font-weight: 650; }
+#birth h3, #fortune-life-events h3 { margin-top: 1.2rem; }
+.event-card li, #birth-summary li { margin-block: .35rem; }
 .event-card { margin: 0; background: #fff8e9; border-color: #ac761e; }
 .event-card h4 { margin: 0 0 .4rem; }
 .fortune-meta { color: #4a6064; font-size: .9rem; }

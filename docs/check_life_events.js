@@ -14,7 +14,7 @@ test('真实排盘：五项纯文本，每个示例年份都来自原始流年�
   const result = calculate(chart);
   assert.equal(result.length, 5);
   for (const item of result) {
-    assert.deepEqual(Object.keys(item).sort(), ['text', 'title']);
+    assert.deepEqual(item.groups.flatMap(([, hits]) => hits.map(hit => parseInt(hit, 10))), years(item));
     assert.doesNotMatch(item.title + item.text, /[<>]|undefined|NaN/);
     assert.ok(years(item).length > 0);
     assert.ok(years(item).every(year => table.has(year)));

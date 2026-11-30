@@ -83,6 +83,7 @@ async function check() {
   const initial = rendered['#fortune-today-card'];
   assert.match(initial, /2025-01-01 · 流日/);
   assert.equal(rendered['#fortune-life-events'].match(/class="event-card"/g).length, 5);
+  assert.match(rendered['#fortune-life-events'], /<details><summary>夫妻宫[^<]*<\/summary><ul><li>\d+年[^<]+<\/li><li>\d+年/);
   fields['#fortune-date'] = '2024-02-29';
   await handlers['#fortune-date:change']();
   assert.equal(today.mode, 'daily');

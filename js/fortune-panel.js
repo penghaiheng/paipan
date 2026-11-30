@@ -655,7 +655,14 @@
         }).join('') + '</ul><details><summary>查看当天四层排盘与依据</summary>' + html + '</details>';
       $('#fortune-life-events').html('<h3>重要事件 · 本命年表参考</h3><div class="event-grid">' +
         snapshot.life_events.map(function (event) {
-          return '<article class="event-card"><h4>' + escapeHtml(event.title) + '</h4><p>' + escapeHtml(event.text) + '</p></article>';
+          return '<article class="event-card"><h4>' + escapeHtml(event.title) + '</h4><p>' +
+            escapeHtml(event.summary) + '</p><p class="fortune-meta">' + escapeHtml(event.note) + '</p>' +
+            event.groups.map(function (group) {
+              var label = escapeHtml(group[0]), rows = group[1];
+              if (!rows.length) return '<p>' + label + '：无匹配年份</p>';
+              return '<details><summary>' + label + '（' + rows.length + ' 个年份）</summary><ul>' +
+                rows.map(function (row) { return '<li>' + escapeHtml(row) + '</li>'; }).join('') + '</ul></details>';
+            }).join('') + '</article>';
         }).join('') + '</div>');
     }
     $(containerSelector).html(html);

@@ -42,7 +42,9 @@ document.write("<script src='./js/paipan.gx.js?v="+Math.random()+"'><\/script>")
 <span id="city"></span>
 
 <span id="jw"></span>
-<details><summary>查看完整出生排盘</summary><textarea id="text" aria-label="完整出生排盘" readonly></textarea></details>
+<h3>出生排盘 · 真太阳时四柱</h3>
+<div id="birth-summary"></div>
+<details><summary>查看原始排盘全文</summary><textarea id="text" aria-label="完整出生排盘" readonly></textarea></details>
 </section>
 
 <div id="fortune-panel" class="fortune-panel">
@@ -98,6 +100,7 @@ function chg(){
 
 	var id = inf.get();
 	if((id == 0) || (JW[id] == undefined) || (JW[id][3] == undefined)){
+		$('#birth-summary').text('请选择城市后查看四柱。');
 		$('#text').val("请选择城市!");
 		$("#jw").html("");
 		return false;
@@ -161,6 +164,7 @@ function chg(){
 	
 	$('#text').val('');
 	if(p.ValidDate(yy, mm, dd) === false){
+		$('#birth-summary').text('不存在此公历日期。');
 		$('#text').val("不存在此公历日期");
 		return false;
 	}
@@ -207,6 +211,23 @@ function chg(){
 	
 	txt += "\n八字神煞(按年/月/日/时四柱分别起算并合并,天乙/文昌/羊刃按日干,空亡按日柱):\n";
 	var ss_lines = getShensha(fm);
+	var summary = $('#birth-summary').empty();
+	var pillars = $('<dl class="birth-pillars">').appendTo(summary);
+	['年柱', '月柱', '日柱', '时柱'].forEach(function(label, i) {
+		var pair = $('<div>').appendTo(pillars);
+		$('<dt>').text(label).appendTo(pair);
+		$('<dd>').text(p.ctg[fm.tg[i]] + p.cdz[fm.dz[i]]).appendTo(pair);
+	});
+	function birthDetails(label, lines) {
+		var section = $('<details>').appendTo(summary);
+		$('<summary>').text(label).appendTo(section);
+		var list = $('<ul>').appendTo(section);
+		lines.forEach(function(line) { $('<li>').text(line).appendTo(list); });
+	}
+	birthDetails('起运与大运', [fm.qyy_desc, fm.qyy_desc2].concat(fm.dy.map(function(period) {
+		return period.syear + '–' + period.eyear + ' 年 · ' + period.zfma + period.zfmb + ' · 虚岁 ' + period.zqage + '–' + period.zboz;
+	})));
+	birthDetails('四柱神煞', ss_lines.length ? ss_lines : ['未见神煞']);
 	if(ss_lines.length > 0){
 		txt += ss_lines.join("\n") + "\n";
 	} else {
