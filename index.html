@@ -1,9 +1,11 @@
 <!DOCTYPE html>
-<html>
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta name="referrer" content="never" />
-<title>演示页面</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>八字排盘 · 每日运势</title>
+<link rel="stylesheet" href="./fortune.css">
 <script>
 if(top != self){  
 	top.location.href = self.location.href;  
@@ -18,31 +20,21 @@ document.write("<script src='./js/paipan.js?v="+Math.random()+"'><\/script>");
 <!-- document.write("<script src='./js/paipan.min.js?v="+Math.random()+"'><\/script>"); -->
 
 document.write("<script src='./js/paipan.gx.js?v="+Math.random()+"'><\/script>"); //天干地支刑冲合害
-document.write("<script src='./js/fortune-panel.js?v="+Math.random()+"'><\/script>");
 </script> 
-<style>
-.fortune-panel{max-width:1000px;margin-top:20px;padding:12px;border:1px solid #d9d9d9;background:#fafafa;font-family:Arial,sans-serif}
-.fortune-section{margin-top:12px;padding:10px;border:1px solid #cfd8e3;background:#fff}
-.fortune-placeholder-badge{display:inline-block;padding:2px 8px;border-radius:10px;background:#fff3cd;color:#856404;font-size:12px}
-.fortune-meta{margin-top:8px;font-size:12px;color:#666}
-.fortune-summary{margin-top:8px}
-.fortune-layers,.fortune-evidence-list,.fortune-review-list{margin:8px 0 0 0;padding-left:20px}
-.fortune-custom-form input,.fortune-review-form input,.fortune-review-form textarea,.fortune-custom-form select{margin-right:8px}
-.fortune-review-form textarea{width:100%;max-width:600px;height:60px}
-.fortune-panel-block{margin-top:10px;padding:8px;border:1px solid #e6edf5;background:#fcfdff}
-</style>
 </head>
 <body>
-
-<div>
-公历北京时间:
+<header><h1>八字排盘 · 每日运势</h1><p>先填写出生资料，再选择想查看的日期。解读仅作传统文化参考。</p></header>
+<main>
+<section id="birth" class="fortune-section">
+<h2>出生资料</h2>
+公历出生时间（北京时间）：
 <br />
-<select id="yy" onchange="chg()" style="width:60px;"></select>年
-<select id="mm" onchange="chg()" style="width:50px;"></select>月
-<select id="dd" onchange="chg()" style="width:50px;"></select>日
-<select id="hh" onchange="chg()" style="width:50px;"></select>時
-<select id="mt" onchange="chg()" style="width:50px;"></select>分
-<select id="ss" onchange="chg()" style="width:50px;"></select>秒
+<label><select id="yy" onchange="chg()"></select>年</label>
+<label><select id="mm" onchange="chg()"></select>月</label>
+<label><select id="dd" onchange="chg()"></select>日</label>
+<label><select id="hh" onchange="chg()"></select>时</label>
+<label><select id="mt" onchange="chg()"></select>分</label>
+<label><select id="ss" onchange="chg()"></select>秒</label>
 &nbsp;&nbsp;性别:
 <label><input type="radio" name="xb" value="0" onchange="chg()" checked>男</label>
 <label><input type="radio" name="xb" value="1" onchange="chg()">女</label>
@@ -50,23 +42,24 @@ document.write("<script src='./js/fortune-panel.js?v="+Math.random()+"'><\/scrip
 <span id="city"></span>
 
 <span id="jw"></span>
-</div>
-
-<div>
-<textarea id='text' style="width:1000px;height:2000px;"></textarea>
-</div>
+<details><summary>查看完整出生排盘</summary><textarea id="text" aria-label="完整出生排盘" readonly></textarea></details>
+</section>
 
 <div id="fortune-panel" class="fortune-panel">
 	<h2>运势分析</h2>
 	<div class="fortune-section">
-		<h3>当天运势（Today）</h3>
+		<h3>每日运势</h3>
+		<label>查询日期 <input id="fortune-date" type="date" required></label>
+		<button id="fortune-today" type="button">回到今天</button>
+		<label>计算时制 <select id="fortune-profile-select"></select></label>
+		<p>按北京时间（UTC+8）确定今天；每日统一取所选日期中午 12:00 排盘。</p>
 		<div id="fortune-today-card" class="fortune-today-card"></div>
+		<div id="fortune-life-events"></div>
 	</div>
 	<div class="fortune-section">
 		<h3>指定时刻运势（Custom Time）</h3>
 		<div class="fortune-custom-form">
 			<label>北京时间 <input id="fortune-custom-datetime" type="datetime-local" step="1" /></label>
-			<select id="fortune-profile-select"></select>
 			<button id="fortune-custom-calc" type="button">计算</button>
 		</div>
 		<div id="fortune-custom-result"></div>
@@ -83,6 +76,7 @@ document.write("<script src='./js/fortune-panel.js?v="+Math.random()+"'><\/scrip
 		<div id="fortune-review-result"></div>
 	</div>
 </div>
+</main>
 
 <script>
 var ckey = new Array();
@@ -348,13 +342,13 @@ $(function(){
 		$('#ss').append("<option value='"+i+"'>"+i+"</option>");
 	}
 	
-	var d = new Date();
-	$("#yy").val(d.getFullYear());
-	$("#mm").val(d.getMonth()+1);
-	$("#dd").val(d.getDate());
-	$("#hh").val(d.getHours());
-	$("#mt").val(d.getMinutes());
-	$("#ss").val(d.getSeconds());
+	var d = new Date(Date.now() + 8 * 3600000);
+	$("#yy").val(d.getUTCFullYear());
+	$("#mm").val(d.getUTCMonth()+1);
+	$("#dd").val(d.getUTCDate());
+	$("#hh").val(d.getUTCHours());
+	$("#mt").val(d.getUTCMinutes());
+	$("#ss").val(d.getUTCSeconds());
 	
 	inf = new infinity();
 	inf.init('city', JW, 2126, chg);
@@ -362,5 +356,7 @@ $(function(){
 	chg();
 });
 </script>
+<script src="./js/life-events.js"></script>
+<script src="./js/fortune-panel.js"></script>
 </body>
 </html>

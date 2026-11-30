@@ -1,0 +1,22 @@
+:root { color-scheme: light; font-family: system-ui, sans-serif; color: #233b42; background: #edf4f2; line-height: 1.65; }
+* { box-sizing: border-box; }
+body { max-width: 64rem; margin: auto; padding: clamp(.75rem, 3vw, 2rem); }
+header, .fortune-section { padding: clamp(1rem, 3vw, 2rem); border-radius: 1rem; }
+header { background: linear-gradient(110deg, #164653, #216658); color: white; }
+h1, h2, h3, p { margin: 0 0 .65rem; }
+.fortune-panel { margin-top: 1.5rem; }
+.fortune-section { background: white; border: 1px solid #cfdfdc; margin: .85rem 0; overflow-wrap: anywhere; }
+.fortune-section h2, h3, summary { color: #17544c; }
+label { display: inline-block; max-width: 100%; }
+input, select, textarea, button { max-width: 100%; font: inherit; margin: .25rem 0; padding: .3rem .5rem; border-radius: .4rem; border: 1px solid #879e9b; }
+button { cursor: pointer; background: #185c51; color: white; border-color: #185c51; }
+:focus-visible { outline: 3px solid #b45213; outline-offset: 2px; }
+details { margin-top: .75rem; }
+summary { cursor: pointer; font-weight: 650; }
+#text, .fortune-review-form textarea { width: 100%; resize: vertical; }
+#text { height: 22rem; }
+.fortune-panel-block, .event-card { background: #f4f8f6; border-left: .25rem solid #458774; margin: .65rem 0; padding: .75rem 1rem; }
+.event-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .75rem; }
+.event-card { margin: 0; background: #fff8e9; border-color: #ac761e; }
+.event-card h4 { margin: 0 0 .4rem; }
+.fortune-meta { color: #4a6064; font-size: .9rem; }

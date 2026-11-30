@@ -7,10 +7,13 @@ const vm = require('node:vm');
 process.env.TZ = 'America/New_York';
 const fields = { '#yy': '1990', '#mm': '4', '#dd': '5', '#hh': '9', '#mt': '0', '#ss': '0' };
 let ready;
+const handlers = {}, rendered = {};
 function jQuery(selector) {
   if (typeof selector === 'function') { ready = selector; return; }
   return {
-    length: 1, html() {}, on() {},
+    length: 1,
+    html(value) { rendered[selector] = value; }, text(value) { rendered[selector] = value; },
+    on(name, fn) { handlers[selector + ':' + name] = fn; },
     val(value) {
       if (arguments.length) fields[selector] = value;
       return fields[selector];
@@ -23,7 +26,7 @@ const ctx = vm.createContext({
   Date: class extends Date { constructor(...args) { super(...(args.length ? args : [clock])); } }
 });
 ctx.window = ctx;
-for (const name of ['paipan', 'paipan.gx', 'fortune-panel']) {
+for (const name of ['paipan', 'paipan.gx', 'life-events', 'fortune-panel']) {
   const file = path.resolve(__dirname, '../js', name + '.js');
   vm.runInContext(fs.readFileSync(file, 'utf8'), ctx, { filename: file });
 }
@@ -69,13 +72,28 @@ async function check() {
 
   // Capture the Today request made by the actual DOM ready handler.
   let today;
-  api.snapshot = payload => { today = payload; return new Promise(() => {}); };
+  const calculate = api.snapshot;
+  api.snapshot = payload => { today = payload; return calculate(payload); };
   ready();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(today.mode, 'today');
-  assert.equal(today.datetime, '2025-01-01T00:05:37');
-  assert.equal(fields['#fortune-custom-datetime'], today.datetime);
-  assert.equal(fields['#fortune-review-time'], today.datetime);
+  assert.equal(today.datetime, '2025-01-01T12:00:00');
+  assert.equal(fields['#fortune-custom-datetime'], '2025-01-01T00:05:37');
+  assert.equal(fields['#fortune-review-time'], fields['#fortune-custom-datetime']);
+  const initial = rendered['#fortune-today-card'];
+  assert.match(initial, /2025-01-01 · 流日/);
+  assert.equal(rendered['#fortune-life-events'].match(/class="event-card"/g).length, 5);
+  fields['#fortune-date'] = '2024-02-29';
+  await handlers['#fortune-date:change']();
+  assert.equal(today.mode, 'daily');
+  assert.match(rendered['#fortune-today-card'], /2024-02-29 · 流日/);
+  fields['#fortune-date'] = '';
+  await handlers['#fortune-date:change']();
+  assert.equal(rendered['#fortune-life-events'], '');
+  assert.match(rendered['#fortune-today-card'], /查询日期/);
+  handlers['#fortune-today:click']();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(rendered['#fortune-today-card'], initial);
 }
 check().then(() => console.log('Fortune civil input and time basis: PASS'))
   .catch(error => { console.error(error); process.exitCode = 1; });

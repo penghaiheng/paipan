@@ -450,6 +450,7 @@
       profile: fortune.profile,
       natal: natal,
       natal_shensha: natal.shensha,
+      life_events: payload.mode === 'daily' || payload.mode === 'today' ? window.PaipanLifeEvents.calculate(fm) : undefined,
       dayun_panel: lookupDayun(fm.dy, fortune.year_panel.boundary.effective_year),
       year_panel: fortune.year_panel,
       month_panel: fortune.month_panel,
@@ -646,6 +647,17 @@
       renderPanel('流日盘', snapshot.day_panel) +
       renderPanel('流时盘', snapshot.hour_panel);
 
+    if (snapshot.life_events) {
+      var evidence = snapshot.day_panel.evidences.filter(function (item) { return item.topic; });
+      html = '<h4>' + escapeHtml(meta.input_datetime.slice(0, 10)) + ' · 流日' +
+        escapeHtml(snapshot.day_panel.pillar.text) + '</h4><ul>' + evidence.map(function (item) {
+          return '<li>' + escapeHtml(item.topic) + '：' + escapeHtml(item.detail) + '</li>';
+        }).join('') + '</ul><details><summary>查看当天四层排盘与依据</summary>' + html + '</details>';
+      $('#fortune-life-events').html('<h3>重要事件 · 本命年表参考</h3><div class="event-grid">' +
+        snapshot.life_events.map(function (event) {
+          return '<article class="event-card"><h4>' + escapeHtml(event.title) + '</h4><p>' + escapeHtml(event.text) + '</p></article>';
+        }).join('') + '</div>');
+    }
     $(containerSelector).html(html);
   }
 
@@ -700,15 +712,31 @@
 
     var now = new Date();
     var nowInput = toChinaStandardInputValue(now);
+    $('#fortune-date').val(nowInput.slice(0, 10));
     $('#fortune-custom-datetime').val(nowInput);
     $('#fortune-review-time').val(nowInput);
 
-    initProfiles().then(function () {
-      return runSnapshot('today', nowInput, '#fortune-today-card', null);
-    }).then(function () {
-      return runSnapshot('custom', $('#fortune-custom-datetime').val(), '#fortune-custom-result', null);
-    }).catch(function (err) {
-      $('#fortune-today-card').html('初始化失败：' + err.message);
+    function refreshDay() {
+      var date = $('#fortune-date').val();
+      $('#fortune-life-events').html('');
+      if (!date) {
+        $('#fortune-today-card').text('请选择有效的查询日期');
+        return;
+      }
+      var today = toChinaStandardInputValue(new Date()).slice(0, 10);
+      return runSnapshot(date === today ? 'today' : 'daily', date + 'T12:00:00', '#fortune-today-card', null).catch(function (err) {
+        $('#fortune-today-card').text('计算失败：' + err.message);
+      });
+    }
+    initProfiles().then(refreshDay);
+    $('#fortune-date').on('change', refreshDay);
+    $('#fortune-today').on('click', function () {
+      $('#fortune-date').val(toChinaStandardInputValue(new Date()).slice(0, 10));
+      refreshDay();
+    });
+    $('#birth, #fortune-profile-select').on('change', function () {
+      $('#fortune-custom-result').html('');
+      refreshDay();
     });
 
     $('#fortune-custom-calc').on('click', function () {
